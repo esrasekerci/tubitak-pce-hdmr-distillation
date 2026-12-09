@@ -14,6 +14,7 @@
 \usepackage{url}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
 \usepackage{enumitem}
+\usepackage{flushend}
 
 \setlist{nosep,leftmargin=1.25em}
 \newcommand{\feat}[1]{{\footnotesize\texttt{#1}}}
@@ -107,7 +108,6 @@ Synthesizing Table~\ref{tab:lit_summary} reveals two open problems not answered 
     Although \citet{bordt2023from} unify $k$-order GAMs and Shapley values theoretically and \citet{krishna2024disagreement} document post-hoc explainer disagreement, existing work does not establish when two distilled second-order functional decompositions---such as piecewise-constant $\text{GA}^2\text{M}$ \citep{tan2018distill} and smooth Sparse PCE-HDMR \citep{blatman2011adaptive}---yield consistent explanations for the same frozen teacher. In high-dimensional correlated spaces, sparse term selection and collinearity-induced coefficient cancellation ($\sum c_{\boldsymbol{\alpha}}^2 \gg \operatorname{Var}(\hat{z})$) can decouple predictive fidelity from attribution identifiability, leaving open how to jointly certify both properties.
 \end{enumerate}
 
-\clearpage
 % ============================================================================
 % PART B — EXPERIMENTAL METHODOLOGY, RESULTS, AND DIAGNOSTICS
 % ============================================================================
@@ -295,7 +295,8 @@ Comparing two canonical second-order functional decompositions on real financial
 \section*{Use of Generative AI Tools}
 In accordance with the assignment guidelines, Google Antigravity (powered by Gemini) was used to assist with literature DOI verification, modular Python engineering, unit-test construction, figure generation, and IEEE \LaTeX{} typesetting. All methodological decisions, mathematical verifications, statistical interpretations, and final text were critically reviewed and verified by the author.
 
-\IEEEtriggeratref{22}
+\renewcommand{\bibfont}{\footnotesize}
+\setlength{\bibsep}{1.0pt plus 0.3pt}
 \bibliographystyle{IEEEtranN}
 \bibliography{references}
 
