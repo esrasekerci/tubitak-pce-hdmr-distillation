@@ -1,4 +1,4 @@
-"""Mathematical verification tests for PCE-HDMR Sobol' indices and analytical LOO."""
+"""Mathematical verification tests for PCE-HDMR (Sobol', LOO) and Distilled EBM."""
 
 from __future__ import annotations
 
@@ -10,32 +10,23 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from students import DistilledSparsePCEHDMR, eval_orthonormal_legendre
+from students import DistilledEBMGA2M, DistilledSparsePCEHDMR, eval_orthonormal_legendre
 
 
-class TestPCEHDMRVerification(unittest.TestCase):
-    """Verify core mathematical properties of DistilledSparsePCEHDMR."""
+class TestStudentsVerification(unittest.TestCase):
+    """Verify mathematical correctness of PCE-HDMR and EBM students."""
 
     def test_legendre_orthonormality(self) -> None:
-        """Verify E[P_tilde_k(U) P_tilde_l(U)] = delta_{kl} on Uniform[-1, 1]."""
         rng = np.random.default_rng(0)
         u = rng.uniform(-1.0, 1.0, size=(200_000, 1))
-        leg = eval_orthonormal_legendre(u, degree=5)[:, :, 0]  # (5, n)
+        leg = eval_orthonormal_legendre(u, degree=5)[:, :, 0]
         gram = (leg @ leg.T) / u.shape[0]
         np.testing.assert_allclose(gram, np.eye(5), atol=0.015)
 
     def test_ishigami_analytical_sobol_indices(self) -> None:
-        """Verify analytical Sobol' indices against closed-form Ishigami ground truth.
-
-        Ishigami function (a=7, b=0.1) on [-pi, pi]^3:
-          f(x) = sin(x1) + 7 * sin^2(x2) + 0.1 * x3^4 * sin(x1)
-        Exact theoretical Sobol' indices (Sudret, 2008):
-          S1 = [0.3139, 0.4424, 0.0000]
-          ST = [0.5576, 0.4424, 0.2437]
-        """
+        """Exact closed-form Ishigami Sobol' indices (Sudret, 2008)."""
         rng = np.random.default_rng(42)
-        n = 4000
-        u = rng.uniform(-1.0, 1.0, size=(n, 3))
+        u = rng.uniform(-1.0, 1.0, size=(4000, 3))
         x = np.pi * u
         y = np.sin(x[:, 0]) + 7.0 * np.sin(x[:, 1]) ** 2 + 0.1 * (x[:, 2] ** 4) * np.sin(x[:, 0])
 
@@ -51,15 +42,12 @@ class TestPCEHDMRVerification(unittest.TestCase):
         pce.fit_basis_and_path(u, y, max_path_terms=60)
         pce.refit_for_k(45)
         sobol = pce.analytical_sobol_indices()
-
-        expected_s1 = np.array([0.3139, 0.4424, 0.0000])
-        expected_st = np.array([0.5576, 0.4424, 0.2437])
-        np.testing.assert_allclose(sobol["S1"], expected_s1, atol=0.015)
-        np.testing.assert_allclose(sobol["ST"], expected_st, atol=0.015)
+        np.testing.assert_allclose(sobol["S1"], [0.3139, 0.4424, 0.0000], atol=0.015)
+        np.testing.assert_allclose(sobol["ST"], [0.5576, 0.4424, 0.2437], atol=0.015)
         self.assertGreater(pce.loo_q2_, 0.995)
 
     def test_analytical_loo_matches_bruteforce(self) -> None:
-        """Verify hat-matrix analytical LOO MSE matches brute-force LOO refitting."""
+        """Hat-matrix LOO MSE matches brute-force LOO refitting (Blatman & Sudret, 2011)."""
         rng = np.random.default_rng(7)
         n, d = 60, 3
         u = rng.uniform(-1.0, 1.0, size=(n, d))
@@ -77,17 +65,30 @@ class TestPCEHDMRVerification(unittest.TestCase):
         pce.fit_basis_and_path(u, y, max_path_terms=10)
         pce.refit_for_k(6)
 
-        # Brute-force LOO on the exact same active basis columns
-        assert pce._Psi_train_cache_ is not None
-        Psi_act = pce._Psi_train_cache_[:, pce.active_indices_]
+        m0 = pce.models_[0]
+        assert m0._Psi_train_cache_ is not None
+        Psi_act = m0._Psi_train_cache_[:, m0.active_indices_]
         X_aug = np.column_stack([np.ones(n), Psi_act])
-        bf_sq_errs = []
+        bf_errs = []
         for i in range(n):
             mask = np.arange(n) != i
             theta_i, *_ = np.linalg.lstsq(X_aug[mask], y[mask], rcond=None)
-            bf_sq_errs.append((y[i] - X_aug[i] @ theta_i) ** 2)
-        bf_loo_mse = float(np.mean(bf_sq_errs))
-        self.assertAlmostEqual(pce.loo_mse_, bf_loo_mse, places=8)
+            bf_errs.append((y[i] - X_aug[i] @ theta_i) ** 2)
+        self.assertAlmostEqual(pce.loo_mse_, float(np.mean(bf_errs)), places=8)
+
+    def test_ebm_additive_term_pruning_consistency(self) -> None:
+        """Verify EBM full-term sum matches predict() and normalized importances sum to 1."""
+        rng = np.random.default_rng(123)
+        X = rng.normal(size=(400, 4))
+        y = 2.0 * X[:, 0] - 1.5 * (X[:, 1] ** 2) + 0.8 * X[:, 0] * X[:, 2]
+        ebm = DistilledEBMGA2M(interactions=3, max_bins=32, outer_bags=2, max_rounds=500, random_state=42)
+        ebm.fit(X, y)
+        pred_full = ebm.predict_logits(X)
+        pred_all_terms = ebm.predict_logits(X, max_terms=ebm.n_total_terms())
+        np.testing.assert_allclose(pred_full, pred_all_terms, atol=1e-6)
+        imp = ebm.feature_importance()
+        self.assertAlmostEqual(float(imp.sum()), 1.0, places=6)
+        self.assertEqual(int(np.argmax(imp)), 0)
 
 
 if __name__ == "__main__":
