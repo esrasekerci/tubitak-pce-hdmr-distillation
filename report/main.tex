@@ -13,7 +13,7 @@
 \usepackage{url}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
 \usepackage[natbibapa]{apacite}
-\renewcommand{\doiprefix}{https://doi.org/}
+\AtBeginDocument{\renewcommand{\doiprefix}{}\renewcommand{\doi}[1]{\href{https://doi.org/#1}{\nolinkurl{https://doi.org/#1}}}}
 \usepackage{enumitem}
 \usepackage{flushend}
 
@@ -294,6 +294,7 @@ Comparing two canonical second-order functional decompositions on real financial
 \section*{Use of Generative AI Tools}
 In accordance with the assignment guidelines, Google Antigravity (powered by Gemini) was used to assist with literature DOI verification, modular Python engineering, unit-test construction, figure generation, and IEEE \LaTeX{} typesetting. All methodological decisions, mathematical verifications, statistical interpretations, and final text were critically reviewed and verified by the author.
 
+\clearpage
 {\footnotesize
 \bibliographystyle{apacite}
 \bibliography{references}}

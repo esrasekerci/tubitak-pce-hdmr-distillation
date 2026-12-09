@@ -1,4 +1,4 @@
-# Knowledge Distillation into Analytically Decomposable Students: $\text{GA}^2\text{M}$ (EBM) vs. Sparse PCE-HDMR
+# Knowledge Distillation into Functional Decompositions: Fidelity, Explanation Agreement, and Failure Modes
 
 Reproducible code, mathematical verification unit tests, 5-fold cross-validation experiments, and IEEE-format LaTeX report for the MSc Candidate Research Assignment in the TÜBİTAK 1001 project on Explainable AI via Polynomial Chaos Expansion (PCE) and High-Dimensional Model Representation (HDMR) (Istanbul Technical University).
 
@@ -28,32 +28,46 @@ Global student explanations are compared against each other and against exact **
 
 ```text
 .
+├── Makefile                     # One-command reproducibility: make all | test | run | ablation | figures | report
 ├── README.md
 ├── requirements.txt
-├── Sekerci_Esra.pdf             # Final compiled IEEEtran PDF (7 pages excl. references)
+├── Sekerci_Esra.pdf             # Final compiled IEEEtran PDF (8 pages total; 7 pages excl. APA references)
 ├── src/
 │   ├── config.py                # Centralized immutable experiment configuration
 │   ├── datasets.py              # Reproducible UCI Credit Default & UCI HAR loaders (with subject IDs)
-│   ├── students.py              # DistilledEBMGA2M & DistilledSparsePCEHDMR (binary & multiclass)
+│   ├── students.py              # DistilledEBMGA2M, DistilledSparsePCEHDMR (Legendre-PIT & data-driven aPC)
 │   ├── metrics.py               # Unified binary/multiclass fidelity, calibration, agreement & stat tests
 │   ├── experiments.py           # 5-fold CV (Stratified & Subject-Disjoint) + controls + diagnostics
+│   ├── apc_ablation.py          # 5-fold aPC-HDMR, Li et al. (2010) Gram variance & scale-matched ablation
 │   └── make_figures.py          # Generates 5-fold mean +/- SD IEEE vector PDF figures
 ├── tests/
-│   └── test_students.py         # Unit tests: Legendre orthonormality, Ishigami Sobol', hat-matrix LOO, EBM pruning
+│   └── test_students.py         # 6 unit tests: Legendre, Ishigami Sobol', LOO, EBM pruning, aPC, Gram/Li identity
 ├── results/
 │   ├── experiment_results.json  # Complete 5-fold CV numerical outputs & hypothesis tests
+│   ├── apc_ablation_results.json # 5-fold aPC-HDMR, Gram partition & scale-matched agreement outputs
 │   ├── fig1_tradeoff.pdf        # 5-fold Pareto curves & analytical Q^2_LOO
 │   ├── fig2_explanations.pdf    # Top-10 Credit Default attributions & cross-dataset agreement
 │   └── fig3_failures.pdf        # OOF margin-stratified failures & complexity-vs-SHAP curves
 └── report/
-    ├── main.tex                 # IEEEtran two-column LaTeX source (Overleaf-compatible)
-    ├── references.bib           # 25 peer-reviewed BibTeX entries with verified DOIs / URLs
+    ├── main.tex                 # IEEEtran two-column LaTeX source (APA citations, Overleaf-compatible)
+    ├── references.bib           # 18 live-verified peer-reviewed APA BibTeX entries (DOIs / URLs)
     └── figures/                 # Vector PDF figures included by main.tex
 ```
 
 ---
 
 ## How to Reproduce All Results
+
+### Quick Start via `Makefile`
+
+```bash
+make test       # Run all 6 mathematical verification unit tests
+make run        # Run full 5-fold CV pipeline (Credit Default & Subject-Disjoint HAR)
+make ablation   # Run 5-fold aPC-HDMR, Gram variance & scale-matched agreement ablation
+make figures    # Regenerate IEEE vector PDF figures
+make report     # Compile report/main.tex and update Sekerci_Esra.pdf
+make all        # Execute the entire end-to-end pipeline
+```
 
 ### 1. Environment Setup (Python 3.10+)
 
