@@ -10,7 +10,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from students import DistilledEBMGA2M, DistilledSparsePCEHDMR, eval_orthonormal_legendre
+from students import (
+    DistilledEBMGA2M,
+    DistilledSparsePCEHDMR,
+    EmpiricalOrthonormalBasis,
+    eval_orthonormal_legendre,
+)
 
 
 class TestStudentsVerification(unittest.TestCase):
@@ -89,6 +94,53 @@ class TestStudentsVerification(unittest.TestCase):
         imp = ebm.feature_importance()
         self.assertAlmostEqual(float(imp.sum()), 1.0, places=6)
         self.assertEqual(int(np.argmax(imp)), 0)
+
+    def test_apc_empirical_orthonormality_and_support_cap(self) -> None:
+        """Verify data-driven aPC caps binary/discrete degree at m_j - 1 and is exact orthonormal."""
+        rng = np.random.default_rng(11)
+        n = 2000
+        x_bin = rng.binomial(1, 0.35, size=n).astype(float)          # m=2 -> p=1
+        x_ord = rng.choice([-1.0, 0.0, 2.0], size=n, p=[0.2, 0.5, 0.3])  # m=3 -> p=2
+        x_skew = rng.lognormal(mean=0.0, sigma=0.8, size=n)          # continuous -> p=4
+        X = np.column_stack([x_bin, x_ord, x_skew])
+
+        apc = EmpiricalOrthonormalBasis(max_degree=4).fit(X)
+        self.assertEqual(apc.feature_degrees_, [1, 2, 4])
+        U = apc.transform_univariate(X)
+        for j, pj in enumerate(apc.feature_degrees_):
+            Phi_j = U[:pj, :, j].T  # (n, pj)
+            np.testing.assert_allclose(Phi_j.mean(axis=0), np.zeros(pj), atol=1e-10)
+            gram_j = (Phi_j.T @ Phi_j) / n
+            np.testing.assert_allclose(gram_j, np.eye(pj), atol=1e-10)
+
+    def test_exact_gram_structural_correlative_identity(self) -> None:
+        """Verify Var_emp(z_hat) = c^T G c = D_diag + D_cov and sum(S_j^tot) = 1 (Li et al., 2010)."""
+        rng = np.random.default_rng(29)
+        n = 1000
+        cov = np.array([[1.0, 0.85, 0.5], [0.85, 1.0, 0.6], [0.5, 0.6, 1.0]])
+        X = rng.multivariate_normal(np.zeros(3), cov, size=n)
+        y = 1.2 * X[:, 0] - 0.9 * X[:, 1] + 0.4 * (X[:, 2] ** 2) + 0.5 * X[:, 0] * X[:, 1]
+
+        pce = DistilledSparsePCEHDMR(
+            max_degree_main=3,
+            max_degree_inter=2,
+            max_inter_features=3,
+            n_terms=8,
+            ridge_eps=1e-6,
+            basis_type="apc",
+            random_state=29,
+        )
+        pce.fit_basis_and_path(X, y, max_path_terms=15)
+        pce.refit_for_k(8)
+        diag = pce.orthogonality_diagnostic(X)
+        self.assertAlmostEqual(
+            diag["var_empirical"],
+            diag["var_diagonal"] + diag["var_correlative"],
+            places=10,
+        )
+        sc = pce.structural_correlative_importance(X)
+        self.assertAlmostEqual(float(np.sum(sc["S_tot"])), 1.0, places=10)
+        self.assertAlmostEqual(float(np.sum(sc["S_a"] + sc["S_b"])), 1.0, places=10)
 
 
 if __name__ == "__main__":

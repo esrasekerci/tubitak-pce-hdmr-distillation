@@ -36,6 +36,90 @@ def eval_orthonormal_legendre(u: np.ndarray, degree: int) -> np.ndarray:
     return out
 
 
+class EmpiricalOrthonormalBasis:
+    """Data-driven arbitrary Polynomial Chaos (aPC; Oladyshkin & Nowak, 2012).
+
+    For each feature j with empirical support cardinality m_j, caps the
+    univariate polynomial degree at p_j = min(max_degree, m_j - 1) and
+    constructs exact empirically orthonormal polynomials {phi_{j,1}, ..., phi_{j,p_j}}
+    via QR orthogonalization of centered/scaled monomials on the training marginal.
+    Guarantees (1/n) sum_i phi_{j,k}(x_{ij}) = 0 and
+    (1/n) sum_i phi_{j,k}(x_{ij}) phi_{j,l}(x_{ij}) = delta_{kl} for any
+    continuous, skewed, discrete ordinal, or binary marginal distribution.
+    """
+
+    def __init__(self, max_degree: int = 4) -> None:
+        self.max_degree = max_degree
+        self.n_features_: int = 0
+        self.feature_degrees_: List[int] = []
+        self.means_: np.ndarray = np.array([])
+        self.scales_: np.ndarray = np.array([])
+        self.r_invs_: List[np.ndarray] = []
+
+    def fit(self, X: np.ndarray) -> "EmpiricalOrthonormalBasis":
+        X = np.asarray(X, dtype=np.float64)
+        n, d = X.shape
+        self.n_features_ = d
+        self.means_ = np.mean(X, axis=0)
+        self.scales_ = np.std(X, axis=0)
+        self.scales_[self.scales_ < 1e-12] = 1.0
+        Z = (X - self.means_) / self.scales_
+        # Clip extreme tails mildly only for numerical stability in high powers
+        self.feature_degrees_ = []
+        self.r_invs_ = []
+        for j in range(d):
+            zj = Z[:, j]
+            n_uniq = len(np.unique(np.round(zj, 10)))
+            p_j = min(self.max_degree, max(0, n_uniq - 1))
+            if p_j == 0:
+                self.feature_degrees_.append(0)
+                self.r_invs_.append(np.zeros((1, 1), dtype=np.float64))
+                continue
+            # Build Vandermonde [1, z, z^2, ..., z^{p_j}] and QR-orthonormalize
+            V = np.vander(zj, N=p_j + 1, increasing=True)
+            # Scale columns for conditioning before QR
+            col_norms = np.linalg.norm(V, axis=0) / np.sqrt(n)
+            col_norms[col_norms < 1e-12] = 1.0
+            V_scaled = V / col_norms
+            Q, R = np.linalg.qr(V_scaled, mode="reduced")
+            # Drop numerically rank-deficient trailing degrees if any
+            diag_r = np.abs(np.diag(R))
+            valid_rank = int(np.sum(diag_r > 1e-10 * diag_r[0]))
+            p_eff = max(0, valid_rank - 1)
+            if p_eff < p_j:
+                V = np.vander(zj, N=p_eff + 1, increasing=True)
+                col_norms = np.linalg.norm(V, axis=0) / np.sqrt(n)
+                col_norms[col_norms < 1e-12] = 1.0
+                V_scaled = V / col_norms
+                Q, R = np.linalg.qr(V_scaled, mode="reduced")
+            # Fix sign convention so diagonal of R is positive (phi_0 = +1)
+            signs = np.sign(np.diag(R))
+            signs[signs == 0] = 1.0
+            R = R * signs[:, None]
+            # We want Phi = sqrt(n) * Q = V * (diag(1/col_norms) * R^{-1} * sqrt(n))
+            R_inv = np.linalg.solve(R, np.eye(p_eff + 1, dtype=np.float64))
+            T = (R_inv / col_norms[:, None]) * np.sqrt(n)
+            self.feature_degrees_.append(p_eff)
+            self.r_invs_.append(T)
+        return self
+
+    def transform_univariate(self, X: np.ndarray) -> np.ndarray:
+        """Return array of shape (max_degree, n, d) with empirical orthonormal polynomials."""
+        X = np.asarray(X, dtype=np.float64)
+        n, d = X.shape
+        Z = (X - self.means_) / self.scales_
+        out = np.zeros((self.max_degree, n, d), dtype=np.float64)
+        for j in range(d):
+            p_j = self.feature_degrees_[j]
+            if p_j == 0:
+                continue
+            V = np.vander(Z[:, j], N=p_j + 1, increasing=True)
+            Phi = V @ self.r_invs_[j]  # (n, p_j + 1); col 0 is constant 1
+            for k in range(1, p_j + 1):
+                out[k - 1, :, j] = Phi[:, k]
+        return out
+
+
 class DistilledEBMGA2M:
     """Distilled Explainable Boosting Machine (GA^2M; Tan et al., 2018; Lou et al., 2013)."""
 
@@ -172,7 +256,8 @@ class PCEBasisTerm:
 
 
 class _SingleOutputSparsePCEHDMR:
-    """Single-output Adaptive Sparse PCE-HDMR (Sudret, 2008; Blatman & Sudret, 2011)."""
+    """Single-output Adaptive Sparse PCE-HDMR (Sudret, 2008; Blatman & Sudret, 2011;
+    with optional data-driven aPC basis per Oladyshkin & Nowak, 2012)."""
 
     def __init__(
         self,
@@ -182,6 +267,7 @@ class _SingleOutputSparsePCEHDMR:
         n_terms: int = 32,
         ridge_eps: float = 1e-6,
         use_pit: bool = True,
+        basis_type: str = "legendre_pit",
         random_state: int = 42,
     ) -> None:
         self.max_degree_main = max_degree_main
@@ -190,10 +276,13 @@ class _SingleOutputSparsePCEHDMR:
         self.n_terms = n_terms
         self.ridge_eps = ridge_eps
         self.use_pit = use_pit
+        self.basis_type = basis_type
         self.random_state = random_state
 
         self.n_features_: int = 0
         self.qt_: Optional[QuantileTransformer] = None
+        self.apc_: Optional[EmpiricalOrthonormalBasis] = None
+        self.feature_degrees_: List[int] = []
         self.candidate_terms_: List[PCEBasisTerm] = []
         self.lars_order_: List[int] = []
         self.active_indices_: np.ndarray = np.array([], dtype=int)
@@ -221,12 +310,26 @@ class _SingleOutputSparsePCEHDMR:
         u01 = np.clip(u01, 1e-4, 1.0 - 1e-4)
         return 2.0 * u01 - 1.0
 
+    def _eval_univariate_basis(self, X: np.ndarray, fit: bool = False) -> np.ndarray:
+        max_deg = max(self.max_degree_main, max(1, self.max_degree_inter - 1))
+        if self.basis_type == "apc":
+            if fit:
+                self.apc_ = EmpiricalOrthonormalBasis(max_degree=max_deg).fit(X)
+                self.feature_degrees_ = list(self.apc_.feature_degrees_)
+            assert self.apc_ is not None
+            return self.apc_.transform_univariate(X)
+        u = self._transform_to_uniform(X, fit=fit)
+        if fit:
+            self.feature_degrees_ = [self.max_degree_main] * X.shape[1]
+        return eval_orthonormal_legendre(u, max_deg)
+
     def _build_main_terms(self, d: int) -> List[PCEBasisTerm]:
-        return [
-            PCEBasisTerm(features=(j,), degrees=(k,))
-            for j in range(d)
-            for k in range(1, self.max_degree_main + 1)
-        ]
+        terms: List[PCEBasisTerm] = []
+        for j in range(d):
+            p_j = min(self.max_degree_main, self.feature_degrees_[j]) if self.feature_degrees_ else self.max_degree_main
+            for k in range(1, p_j + 1):
+                terms.append(PCEBasisTerm(features=(j,), degrees=(k,)))
+        return terms
 
     def _build_interaction_terms(self, selected_feats: List[int]) -> List[PCEBasisTerm]:
         terms: List[PCEBasisTerm] = []
@@ -235,27 +338,27 @@ class _SingleOutputSparsePCEHDMR:
         m = len(selected_feats)
         for a in range(m):
             i = selected_feats[a]
+            p_i = self.feature_degrees_[i] if self.feature_degrees_ else self.max_degree_inter
             for b in range(a + 1, m):
                 j = selected_feats[b]
-                for k1 in range(1, self.max_degree_inter):
-                    for k2 in range(1, self.max_degree_inter - k1 + 1):
+                p_j = self.feature_degrees_[j] if self.feature_degrees_ else self.max_degree_inter
+                for k1 in range(1, min(self.max_degree_inter - 1, p_i) + 1):
+                    for k2 in range(1, min(self.max_degree_inter - k1, p_j) + 1):
                         terms.append(PCEBasisTerm(features=(i, j), degrees=(k1, k2)))
         return terms
 
-    def _eval_design_matrix(
-        self, u: np.ndarray, terms: List[PCEBasisTerm]
+    def _eval_design_matrix_from_univ(
+        self, univ: np.ndarray, terms: List[PCEBasisTerm]
     ) -> np.ndarray:
-        max_deg = max(self.max_degree_main, max(1, self.max_degree_inter - 1))
-        leg = eval_orthonormal_legendre(u, max_deg)
-        n = u.shape[0]
+        n = univ.shape[1]
         Psi = np.empty((n, len(terms)), dtype=np.float64)
         for col, term in enumerate(terms):
             if term.order == 1:
-                Psi[:, col] = leg[term.degrees[0] - 1, :, term.features[0]]
+                Psi[:, col] = univ[term.degrees[0] - 1, :, term.features[0]]
             else:
                 i, j = term.features
                 k1, k2 = term.degrees
-                Psi[:, col] = leg[k1 - 1, :, i] * leg[k2 - 1, :, j]
+                Psi[:, col] = univ[k1 - 1, :, i] * univ[k2 - 1, :, j]
         return Psi
 
     def fit_basis_and_path(
@@ -263,21 +366,27 @@ class _SingleOutputSparsePCEHDMR:
         X: np.ndarray,
         target_logits: np.ndarray,
         max_path_terms: int = 320,
-        u_precomputed: Optional[np.ndarray] = None,
+        univ_precomputed: Optional[np.ndarray] = None,
         qt_shared: Optional[QuantileTransformer] = None,
+        apc_shared: Optional[EmpiricalOrthonormalBasis] = None,
     ) -> "_SingleOutputSparsePCEHDMR":
         self.n_features_ = X.shape[1]
-        if u_precomputed is not None:
-            u = u_precomputed
+        if univ_precomputed is not None:
+            univ = univ_precomputed
             self.qt_ = qt_shared
+            self.apc_ = apc_shared
+            if self.basis_type == "apc" and apc_shared is not None:
+                self.feature_degrees_ = list(apc_shared.feature_degrees_)
+            else:
+                self.feature_degrees_ = [self.max_degree_main] * self.n_features_
         else:
-            u = self._transform_to_uniform(X, fit=True)
+            univ = self._eval_univariate_basis(X, fit=True)
 
         main_terms = self._build_main_terms(self.n_features_)
         if self.max_inter_features is None or self.max_inter_features >= self.n_features_:
             inter_feats = list(range(self.n_features_))
         else:
-            Psi_main = self._eval_design_matrix(u, main_terms)
+            Psi_main = self._eval_design_matrix_from_univ(univ, main_terms)
             y_c = target_logits - target_logits.mean()
             ridge = Ridge(alpha=1.0, fit_intercept=False)
             ridge.fit(Psi_main, y_c)
@@ -288,7 +397,7 @@ class _SingleOutputSparsePCEHDMR:
             inter_feats = sorted(int(f) for f in top_feats)
 
         self.candidate_terms_ = main_terms + self._build_interaction_terms(inter_feats)
-        Psi = self._eval_design_matrix(u, self.candidate_terms_)
+        Psi = self._eval_design_matrix_from_univ(univ, self.candidate_terms_)
         Psi_c = Psi - Psi.mean(axis=0, keepdims=True)
         y_c = target_logits - float(target_logits.mean())
 
@@ -327,11 +436,15 @@ class _SingleOutputSparsePCEHDMR:
         self.loo_q2_ = float(1.0 - self.loo_mse_ / max(float(np.var(y)), 1e-12))
         return self
 
-    def predict_logits(self, X: np.ndarray, u_precomputed: Optional[np.ndarray] = None) -> np.ndarray:
-        u = u_precomputed if u_precomputed is not None else self._transform_to_uniform(X, fit=False)
+    def predict_logits(self, X: np.ndarray, univ_precomputed: Optional[np.ndarray] = None) -> np.ndarray:
+        univ = univ_precomputed if univ_precomputed is not None else self._eval_univariate_basis(X, fit=False)
         active_terms = [self.candidate_terms_[idx] for idx in self.active_indices_]
-        Psi_act = self._eval_design_matrix(u, active_terms)
+        Psi_act = self._eval_design_matrix_from_univ(univ, active_terms)
         return self.intercept_ + Psi_act @ self.coefs_
+
+    def n_active_components(self) -> int:
+        """Number of distinct HDMR functional components (unique feature tuples)."""
+        return len({self.candidate_terms_[idx].features for idx in self.active_indices_})
 
     def analytical_sobol_indices(self) -> Dict[str, np.ndarray]:
         d = self.n_features_
@@ -340,7 +453,7 @@ class _SingleOutputSparsePCEHDMR:
         total_var = float(np.sum(self.coefs_ ** 2))
         if total_var <= 1e-15:
             z = np.zeros(d, dtype=np.float64)
-            return {"S1": z, "ST": z, "ST_norm": z, "interaction_share": np.array([0.0]), "total_var": np.array([0.0])}
+            return {"S1": z, "ST": z, "ST_norm": z, "ST_sqrt_norm": z, "interaction_share": np.array([0.0]), "total_var": np.array([0.0])}
 
         inter_var = 0.0
         for coef, idx in zip(self.coefs_, self.active_indices_):
@@ -358,18 +471,25 @@ class _SingleOutputSparsePCEHDMR:
         st = st_num / total_var
         st_sum = st.sum()
         st_norm = st / st_sum if st_sum > 0 else np.zeros(d, dtype=np.float64)
+        st_sqrt = np.sqrt(np.maximum(st, 0.0))
+        st_sqrt_sum = st_sqrt.sum()
+        st_sqrt_norm = st_sqrt / st_sqrt_sum if st_sqrt_sum > 0 else np.zeros(d, dtype=np.float64)
         return {
             "S1": s1,
             "ST": st,
             "ST_norm": st_norm,
+            "ST_sqrt_norm": st_sqrt_norm,
             "interaction_share": np.array([inter_var / total_var]),
             "total_var": np.array([total_var]),
         }
 
-    def orthogonality_diagnostic(self, X_eval: np.ndarray, u_precomputed: Optional[np.ndarray] = None) -> Dict[str, float]:
-        u = u_precomputed if u_precomputed is not None else self._transform_to_uniform(X_eval, fit=False)
+    def orthogonality_diagnostic(
+        self, X_eval: np.ndarray, univ_precomputed: Optional[np.ndarray] = None
+    ) -> Dict[str, float]:
+        """Exact Gram non-orthogonality and Li et al. (2010) structural/correlative variance decomposition."""
+        univ = univ_precomputed if univ_precomputed is not None else self._eval_univariate_basis(X_eval, fit=False)
         active_terms = [self.candidate_terms_[idx] for idx in self.active_indices_]
-        Psi = self._eval_design_matrix(u, active_terms)
+        Psi = self._eval_design_matrix_from_univ(univ, active_terms)
         Psi_c = Psi - Psi.mean(axis=0, keepdims=True)
         G = (Psi_c.T @ Psi_c) / Psi_c.shape[0]
         k = G.shape[0]
@@ -377,14 +497,50 @@ class _SingleOutputSparsePCEHDMR:
         off_rms = float(np.sqrt(np.sum(off ** 2) / max(1, k * (k - 1))))
         max_off = float(np.max(np.abs(off))) if k > 1 else 0.0
         var_ana = float(np.sum(self.coefs_ ** 2))
-        var_emp = float(np.var(self.predict_logits(X_eval, u_precomputed=u)))
+        # Exact identity: Var_emp(z_hat) = c^T G c = sum_a G_aa c_a^2 + sum_{a!=b} G_ab c_a c_b
+        var_diag = float(np.sum(np.diag(G) * (self.coefs_ ** 2)))
+        var_cov = float(self.coefs_ @ (off @ self.coefs_))
+        var_emp = float(self.coefs_ @ (G @ self.coefs_))
         return {
             "off_diag_rms": off_rms,
             "max_off_diag": max_off,
             "var_analytical": var_ana,
+            "var_diagonal": var_diag,
+            "var_correlative": var_cov,
             "var_empirical": var_emp,
             "var_ratio_emp_to_ana": var_emp / max(var_ana, 1e-12),
         }
+
+    def structural_correlative_feature_indices(
+        self, X_eval: np.ndarray, univ_precomputed: Optional[np.ndarray] = None
+    ) -> Dict[str, np.ndarray]:
+        """Li et al. (2010) RS-HDMR structural (S_a) and correlative (S_b) feature indices."""
+        univ = univ_precomputed if univ_precomputed is not None else self._eval_univariate_basis(X_eval, fit=False)
+        active_terms = [self.candidate_terms_[idx] for idx in self.active_indices_]
+        Psi = self._eval_design_matrix_from_univ(univ, active_terms)
+        Psi_c = Psi - Psi.mean(axis=0, keepdims=True)
+        z_c = Psi_c @ self.coefs_
+        var_z = float(np.mean(z_c ** 2))
+        d = self.n_features_
+        if var_z <= 1e-15:
+            z = np.zeros(d, dtype=np.float64)
+            return {"S_a": z, "S_b": z, "S_tot": z, "S_tot_abs_norm": z}
+
+        # Aggregate feature contributions (main + 0.5 * pairwise for exact partition sum_j g_j = z_c)
+        n = Psi_c.shape[0]
+        feat_contrib = np.zeros((n, d), dtype=np.float64)
+        for col, (coef, term) in enumerate(zip(self.coefs_, active_terms)):
+            w = 1.0 if term.order == 1 else 0.5
+            contrib = w * coef * Psi_c[:, col]
+            for j in term.features:
+                feat_contrib[:, j] += contrib
+
+        s_a = np.mean(feat_contrib ** 2, axis=0) / var_z
+        s_tot = np.mean(feat_contrib * z_c[:, None], axis=0) / var_z
+        s_b = s_tot - s_a
+        abs_tot = np.abs(s_tot)
+        s_tot_norm = abs_tot / abs_tot.sum() if abs_tot.sum() > 0 else np.zeros(d, dtype=np.float64)
+        return {"S_a": s_a, "S_b": s_b, "S_tot": s_tot, "S_tot_abs_norm": s_tot_norm}
 
 
 class DistilledSparsePCEHDMR:
@@ -398,6 +554,7 @@ class DistilledSparsePCEHDMR:
         n_terms: int = 32,
         ridge_eps: float = 1e-6,
         use_pit: bool = True,
+        basis_type: str = "legendre_pit",
         random_state: int = 42,
     ) -> None:
         self.max_degree_main = max_degree_main
@@ -406,33 +563,43 @@ class DistilledSparsePCEHDMR:
         self.n_terms = n_terms
         self.ridge_eps = ridge_eps
         self.use_pit = use_pit
+        self.basis_type = basis_type
         self.random_state = random_state
 
         self.n_features_: int = 0
         self.is_multiclass_: bool = False
         self.qt_: Optional[QuantileTransformer] = None
+        self.apc_: Optional[EmpiricalOrthonormalBasis] = None
         self.models_: List[_SingleOutputSparsePCEHDMR] = []
         self.class_weights_: np.ndarray = np.array([1.0])
 
-    def _transform_shared(self, X: np.ndarray, fit: bool = False) -> np.ndarray:
+    def _eval_univariate_shared(self, X: np.ndarray, fit: bool = False) -> np.ndarray:
+        max_deg = max(self.max_degree_main, max(1, self.max_degree_inter - 1))
+        if self.basis_type == "apc":
+            if fit:
+                self.apc_ = EmpiricalOrthonormalBasis(max_degree=max_deg).fit(X)
+            assert self.apc_ is not None
+            return self.apc_.transform_univariate(X)
         if not self.use_pit:
-            return np.asarray(X, dtype=np.float64)
-        if fit:
-            n_q = min(1000, max(10, X.shape[0]))
-            self.qt_ = QuantileTransformer(
-                n_quantiles=n_q, output_distribution="uniform", random_state=self.random_state
-            )
-            u01 = self.qt_.fit_transform(X)
+            u = np.asarray(X, dtype=np.float64)
         else:
-            assert self.qt_ is not None
-            u01 = self.qt_.transform(X)
-        return 2.0 * np.clip(u01, 1e-4, 1.0 - 1e-4) - 1.0
+            if fit:
+                n_q = min(1000, max(10, X.shape[0]))
+                self.qt_ = QuantileTransformer(
+                    n_quantiles=n_q, output_distribution="uniform", random_state=self.random_state
+                )
+                u01 = self.qt_.fit_transform(X)
+            else:
+                assert self.qt_ is not None
+                u01 = self.qt_.transform(X)
+            u = 2.0 * np.clip(u01, 1e-4, 1.0 - 1e-4) - 1.0
+        return eval_orthonormal_legendre(u, max_deg)
 
     def fit_basis_and_path(
         self, X: np.ndarray, teacher_logits: np.ndarray, max_path_terms: int = 320
     ) -> "DistilledSparsePCEHDMR":
         self.n_features_ = X.shape[1]
-        u = self._transform_shared(X, fit=True)
+        univ = self._eval_univariate_shared(X, fit=True)
         z = np.asarray(teacher_logits, dtype=np.float64)
         self.is_multiclass_ = z.ndim == 2
         targets = [z[:, c] for c in range(z.shape[1])] if self.is_multiclass_ else [z]
@@ -447,10 +614,16 @@ class DistilledSparsePCEHDMR:
                 n_terms=self.n_terms,
                 ridge_eps=self.ridge_eps,
                 use_pit=self.use_pit,
+                basis_type=self.basis_type,
                 random_state=self.random_state + 100 * c,
             )
             m.fit_basis_and_path(
-                X, y_c, max_path_terms=max_path_terms, u_precomputed=u, qt_shared=self.qt_
+                X,
+                y_c,
+                max_path_terms=max_path_terms,
+                univ_precomputed=univ,
+                qt_shared=self.qt_,
+                apc_shared=self.apc_,
             )
             self.models_.append(m)
             variances.append(float(np.var(y_c)))
@@ -466,8 +639,8 @@ class DistilledSparsePCEHDMR:
         return self
 
     def predict_logits(self, X: np.ndarray) -> np.ndarray:
-        u = self._transform_shared(X, fit=False)
-        preds = [m.predict_logits(X, u_precomputed=u) for m in self.models_]
+        univ = self._eval_univariate_shared(X, fit=False)
+        preds = [m.predict_logits(X, univ_precomputed=univ) for m in self.models_]
         if self.is_multiclass_:
             return np.column_stack(preds)
         return preds[0]
@@ -475,6 +648,10 @@ class DistilledSparsePCEHDMR:
     @property
     def complexity(self) -> int:
         return int(round(float(np.mean([len(m.active_indices_) for m in self.models_]))))
+
+    @property
+    def n_active_components(self) -> float:
+        return float(np.mean([m.n_active_components() for m in self.models_]))
 
     @property
     def loo_q2_(self) -> float:
@@ -495,18 +672,42 @@ class DistilledSparsePCEHDMR:
             inter_agg += w_c * float(s["interaction_share"][0])
         st_sum = st_agg.sum()
         st_norm = st_agg / st_sum if st_sum > 0 else np.zeros(self.n_features_, dtype=np.float64)
+        st_sqrt = np.sqrt(np.maximum(st_agg, 0.0))
+        st_sqrt_sum = st_sqrt.sum()
+        st_sqrt_norm = st_sqrt / st_sqrt_sum if st_sqrt_sum > 0 else np.zeros(self.n_features_, dtype=np.float64)
         return {
             "S1": s1_agg,
             "ST": st_agg,
             "ST_norm": st_norm,
+            "ST_sqrt_norm": st_sqrt_norm,
             "interaction_share": np.array([inter_agg]),
         }
 
-    def feature_importance(self) -> np.ndarray:
-        return self.analytical_sobol_indices()["ST_norm"]
+    def feature_importance(self, scale: str = "var") -> np.ndarray:
+        sobol = self.analytical_sobol_indices()
+        if scale == "std":
+            return sobol["ST_sqrt_norm"]
+        return sobol["ST_norm"]
+
+    def structural_correlative_importance(self, X_eval: np.ndarray) -> Dict[str, np.ndarray]:
+        univ = self._eval_univariate_shared(X_eval, fit=False)
+        sa_agg = np.zeros(self.n_features_, dtype=np.float64)
+        sb_agg = np.zeros(self.n_features_, dtype=np.float64)
+        stot_agg = np.zeros(self.n_features_, dtype=np.float64)
+        for w_c, m in zip(self.class_weights_, self.models_):
+            res = m.structural_correlative_feature_indices(X_eval, univ_precomputed=univ)
+            sa_agg += w_c * res["S_a"]
+            sb_agg += w_c * res["S_b"]
+            stot_agg += w_c * res["S_tot"]
+        abs_tot = np.abs(stot_agg)
+        norm = abs_tot / abs_tot.sum() if abs_tot.sum() > 0 else np.zeros(self.n_features_, dtype=np.float64)
+        return {"S_a": sa_agg, "S_b": sb_agg, "S_tot": stot_agg, "S_tot_abs_norm": norm}
 
     def orthogonality_diagnostic(self, X_eval: np.ndarray) -> Dict[str, float]:
-        u = self._transform_shared(X_eval, fit=False)
-        diags = [m.orthogonality_diagnostic(X_eval, u_precomputed=u) for m in self.models_]
+        univ = self._eval_univariate_shared(X_eval, fit=False)
+        diags = [m.orthogonality_diagnostic(X_eval, univ_precomputed=univ) for m in self.models_]
         keys = diags[0].keys()
-        return {k: float(np.dot(self.class_weights_, [d[k] for d in diags])) for k in keys}
+        out = {k: float(np.dot(self.class_weights_, [d[k] for d in diags])) for k in keys}
+        # Exact aggregate ratio (consistent with weighted mean emp / weighted mean ana)
+        out["var_ratio_aggregate"] = out["var_empirical"] / max(out["var_analytical"], 1e-12)
+        return out
