@@ -1,9 +1,7 @@
-\documentclass[10pt,a4paper]{article}
+\documentclass[journal]{IEEEtran}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage[margin=0.82in]{geometry}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
@@ -15,26 +13,28 @@
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{url}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
-\usepackage{titlesec}
 \usepackage{enumitem}
-\usepackage{caption}
 
-% Compact, clean section spacing
-\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{4pt plus 1pt minus 1pt}
-\titlespacing*{\subsection}{0pt}{7pt plus 2pt minus 1pt}{3pt plus 1pt minus 1pt}
-\titlespacing*{\subsubsection}{0pt}{5pt plus 1pt minus 1pt}{2pt}
-\captionsetup{font=small,labelfont=bf,skip=4pt}
-\setlist{nosep,leftmargin=1.4em}
+\setlist{nosep,leftmargin=1.25em}
 
-\title{\vspace{-1.2cm}\textbf{Knowledge Distillation into Analytically Decomposable Students:\\
-Literature Synthesis and Empirical Analysis of Fidelity and Explanation Agreement}}
-\author{Esra \c{S}ekerci\\[2pt]
-\small MSc Candidate Research Assignment --- T\"{U}B\.{I}TAK 1001 Project (PI: Assoc.\ Prof.\ Dr.\ G\"{u}l\c{s}en Ta\c{s}k{\i}n, ITU)}
-\date{December 9, 2026}
+\title{Knowledge Distillation into Analytically Decomposable Students: Literature Synthesis and Empirical Evaluation of Fidelity and Explanation Agreement}
+
+\author{Esra~\c{S}ekerci%
+\thanks{MSc Candidate Research Assignment for the T\"{U}B\.{I}TAK 1001 Research Project on Explainable AI via Polynomial Chaos Expansion and HDMR (PI: Assoc.\ Prof.\ Dr.\ G\"{u}l\c{s}en Ta\c{s}k{\i}n, Istanbul Technical University). Submitted December 9, 2026. Reproducible code and unit tests: \url{https://github.com/esrasekerci/tubitak-pce-hdmr-distillation}.}}
+
+\markboth{T\"{U}B\.{I}TAK 1001 MSc Candidate Research Assignment --- Istanbul Technical University, December 2026}%
+{\c{S}ekerci: Knowledge Distillation into Analytically Decomposable Students}
 
 \begin{document}
 \maketitle
-\vspace{-0.5cm}
+
+\begin{abstract}
+Distilling a frozen black-box teacher into an analytically decomposable student---specifically a sparse Polynomial Chaos Expansion (PCE) organized in High-Dimensional Model Representation (HDMR) form---aims to combine competitive predictive fidelity with closed-form variance-based Sobol' sensitivity explanations. Part~A synthesizes 20 peer-reviewed studies across interpretable knowledge distillation, functional decomposition and global sensitivity analysis (GSA), and quantitative explanation evaluation, identifying two open research problems. Part~B evaluates two contrasting distilled students---a depth-bounded CART logit-distilled tree and an adaptive LARS-OLS Sparse PCE-HDMR---against a frozen LightGBM teacher, direct-supervised controls, and exact TreeSHAP via 5-fold stratified cross-validation on two real tabular benchmarks: MAGIC Gamma Telescope ($d=10$) and Musk~v2 ($d=166$). On MAGIC at matched complexity ($32$ leaves vs.\ $32$ basis terms), Sparse PCE-HDMR achieves higher teacher agreement ($90.81\%\pm 0.87\%$ vs.\ $88.48\%\pm 0.92\%$; paired $t$-test $p=0.0059$, exact McNemar $p=3.7\times 10^{-21}$), higher logit $R^2$ ($0.838$ vs.\ $0.783$; $p=0.0094$), and lower KL divergence ($0.082$ vs.\ $0.138$~nats; $p=0.0004$), while all three explainers exhibit consistent rank alignment ($\rho \in [0.77, 0.79]$). On high-dimensional Musk~v2, the reference tree and PCE-HDMR trade off label agreement ($94.97\%$ vs.\ $94.35\%$; fold $p=0.230$, McNemar $p=0.019$) against probabilistic calibration (KL $0.359$ vs.\ $0.235$~nats; $p=0.012$) and AUROC ($0.953$ vs.\ $0.970$; $p=0.034$), while explanation agreement degrades substantially ($\rho \in [0.08, 0.39]$) alongside measurable departures from PCE basis orthogonality.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Explainable AI, knowledge distillation, Polynomial Chaos Expansion (PCE), High-Dimensional Model Representation (HDMR), Sobol' sensitivity indices, statistical evaluation.
+\end{IEEEkeywords}
 
 % ============================================================================
 % PART A — LITERATURE REVIEW (STRICTLY <= 3 PAGES)
@@ -42,218 +42,221 @@ Literature Synthesis and Empirical Analysis of Fidelity and Explanation Agreemen
 \section{Part A: Literature Review}
 \label{sec:litreview}
 
-Modern predictive modeling on tabular and scientific data is dominated by high-capacity black-box models---such as deep neural networks and gradient-boosted decision trees---whose internal decision logic is opaque to human inspection. Two broad paradigms have emerged to reconcile predictive accuracy with interpretability: (i)~\emph{post-hoc explanation} of a trained black box, and (ii)~\emph{inherently interpretable modeling}, either trained directly on data or obtained via \emph{knowledge distillation} (KD) from a frozen teacher. Positioning the proposed paradigm---distilling a black-box teacher into an analytically decomposable Polynomial Chaos Expansion (PCE) organized as a High-Dimensional Model Representation (HDMR)---requires synthesizing three converging literatures: interpretable model distillation, functional decomposition and global sensitivity analysis (GSA), and quantitative evaluation of explanation quality.
+\IEEEPARstart{H}{igh-capacity} black-box models---such as deep neural networks and gradient-boosted decision trees (GBDTs)---often achieve strong predictive performance on tabular and scientific data, yet their decision logic is difficult to audit directly. Two complementary lines of work attempt to bridge predictive accuracy and interpretability: (i)~\emph{post-hoc explanation} of a trained black box, and (ii)~\emph{interpretable surrogate modeling} via \emph{knowledge distillation} (KD) from a frozen teacher. Situating the proposed paradigm---distilling a frozen black-box teacher into an analytically decomposable Polynomial Chaos Expansion (PCE) structured as a High-Dimensional Model Representation (HDMR)---requires connecting three literatures: interpretable distillation, functional decomposition and global sensitivity analysis (GSA), and quantitative evaluation of explanation quality.
 
-\subsection{From Post-Hoc Explanations to Interpretable Knowledge Distillation}
-The tension between post-hoc explainability and intrinsic interpretability was sharpened by \citet{rudin2019stop}, who argued that post-hoc explainers approximate a black box only imperfectly and can therefore produce unfaithful or misleading rationales in high-stakes domains. While \citet{rudin2019stop} advocates replacing black boxes altogether with constrained glass-box models, practical workflows frequently begin with an already-trained, high-performing teacher whose predictive capacity exceeds that of a simple model trained directly on noisy hard labels. Knowledge distillation \citep{gou2021knowledge} bridges this gap by transferring the teacher's continuous decision function (soft probabilities or log-odds) to a compact student. Although KD was popularized primarily for model compression, its intellectual roots in interpretability trace back to \citet{craven1996extracting}, who introduced TREPAN to extract human-readable decision trees from trained neural networks by querying the oracle on both training and synthetic instances.
+\subsection{Interpretable Knowledge Distillation and Surrogate Modeling}
+A central methodological debate in explainable AI (XAI) concerns whether post-hoc approximations of black boxes are sufficiently reliable. \citet{rudin2019stop} argued that post-hoc explainers can be unfaithful to the underlying model and advocated training inherently interpretable models directly for high-stakes decisions. In practice, however, an accurate black-box model is often already deployed or outperforms compact glass-box models trained on noisy hard labels. Transferring a complex ensemble's continuous decision function to a compact student was formalized as \emph{model compression} by \citet{bucilua2006model} and subsequently generalized as response-, feature-, and relation-based \emph{knowledge distillation} \citep{gou2021knowledge}.
 
-Building on this model-extraction lineage, \citet{tan2018distill} formalized \emph{Distill-and-Compare}: a black-box risk model is distilled into a transparent generalized additive model with pairwise interactions ($\text{GA}^2\text{M}$), allowing auditors to compare the distilled student against an identical glass-box model trained directly on ground-truth labels. Crucially, \citet{tan2018distill} showed that distilling teacher logits yields substantially higher fidelity to the black box than training on hard outcomes, yet also demonstrated that fidelity alone does not guarantee that the student's learned shape functions uniquely identify the teacher's internal mechanism when features are correlated. In parallel, \citet{agarwal2021neural} proposed Neural Additive Models (NAMs), replacing tree-based shape functions with per-feature neural subnetworks to retain exact additivity while leveraging gradient-based training. However, both tree extraction \citep{craven1996extracting} and additive models \citep{tan2018distill,agarwal2021neural} face a structural dichotomy: decision trees capture arbitrary high-order interactions through axis-aligned partitions but suffer from step-function approximation error and split instability, whereas first-order additive models provide smooth, exact feature attribution but omit higher-order interactions unless explicitly parameterized.
+For interpretability specifically, \citet{craven1996extracting} pioneered neural-to-tree extraction with TREPAN, querying a trained network as an oracle on both training and synthetic instances to build decision trees with $m$-of-$n$ splits. Extending this auditing perspective to additive surrogates, \citet{tan2018distill} introduced \emph{Distill-and-Compare}, distilling a black-box risk model's continuous scores into a generalized additive model with pairwise interactions ($\text{GA}^2\text{M}$) and comparing the distilled student against an identical glass-box model trained directly on ground-truth labels. \citet{tan2018distill} showed that distilling continuous teacher outputs yields higher fidelity to the black box than training on binary outcomes, but cautioned that correlated features can prevent unique recovery of the teacher's underlying shape functions. Relatedly, \citet{agarwal2021neural} proposed Neural Additive Models (NAMs), parameterizing univariate shape functions with neural subnetworks to preserve exact additivity while retaining gradient-based flexibility. Across these works, a structural trade-off persists: decision trees capture higher-order interactions via axis-aligned partitions but incur piecewise-constant approximation error and split variance, whereas additive models offer smooth, exact main-effect attributions but omit higher-order interactions unless explicitly enumerated.
 
-\subsection{Functional Decomposition and Global Sensitivity Analysis}
-Functional decomposition provides a mathematically principled alternative to both axis-aligned trees and purely additive surrogates by expanding a multivariate decision function $f(\mathbf{x})$ into a hierarchy of orthogonal lower-dimensional components. \citet{rabitz1999general} established the general foundations of High-Dimensional Model Representation (HDMR), expressing $f(\mathbf{x}) = f_0 + \sum_j f_j(x_j) + \sum_{i<j} f_{ij}(x_i,x_j) + \cdots$ and showing that many physical and statistical systems exhibit rapidly decaying higher-order interactions. Closely linked to HDMR is variance-based Global Sensitivity Analysis (GSA): \citet{sobol2001global} proved that when input variables are mutually independent, the functional ANOVA (fANOVA) decomposition is unique and partitions total output variance $D = \operatorname{Var}(f(\mathbf{X}))$ into additive variance contributions $D_u = \operatorname{Var}(f_u(\mathbf{X}_u))$, defining first-order ($S_j = D_j/D$) and total-order ($S_{T_j}$) Sobol' sensitivity indices.
+\subsection{Functional Decomposition, GSA, and Bridges to Shapley Attribution}
+Functional decomposition offers an analytical middle ground by expanding a multivariate function $f(\mathbf{x})$ into orthogonal lower-dimensional terms. \citet{rabitz1999general} formalized High-Dimensional Model Representation (HDMR), $f(\mathbf{x}) = f_0 + \sum_j f_j(x_j) + \sum_{i<j} f_{ij}(x_i,x_j) + \cdots$, observing that many physical and statistical systems are well approximated by low-order component functions. Under mutually independent inputs, \citet{sobol2001global} proved that the functional ANOVA (fANOVA) expansion is unique and decomposes total output variance $D = \operatorname{Var}(f(\mathbf{X}))$ into additive variance contributions $D_u = \operatorname{Var}(f_u(\mathbf{X}_u))$, defining first-order ($S_j = D_j/D$) and total-order ($S_{T_j}$) Sobol' sensitivity indices.
 
-Historically, computing Sobol' indices directly on complex models required expensive Monte Carlo sampling \citep{sobol2001global}. \citet{sudret2008global} eliminated this computational bottleneck by expanding $f(\mathbf{x}) \approx \sum_{\boldsymbol{\alpha}\in\mathcal{A}} c_{\boldsymbol{\alpha}}\Psi_{\boldsymbol{\alpha}}(\mathbf{x})$ in a multivariate orthogonal Polynomial Chaos Expansion (PCE), demonstrating that all Sobol' indices of arbitrary order can be read off \emph{analytically} as sums of squared PCE coefficients without additional model evaluations. Because full tensor-product PCE bases suffer from the curse of dimensionality, \citet{blatman2011adaptive} introduced hyperbolic truncation combined with Least Angle Regression (LARS) and leave-one-out cross-validation to construct \emph{adaptive sparse PCEs}, enabling tractable surrogate modeling in dozens of dimensions. Recent applied studies have extended data-driven HDMR and PCE into high-dimensional machine learning settings: \citet{taskin2022graph} leveraged HDMR for nonlinear out-of-sample graph embedding of hyperspectral imagery, while \citet{celik2022biophysical} coupled data-driven PCE with analytical Sobol' GSA to achieve both accurate regression and transparent physical feature attribution in agricultural remote sensing.
+Direct Monte Carlo estimation of Sobol' indices on complex models is computationally expensive \citep{sobol2001global}. \citet{sudret2008global} addressed this bottleneck by representing $f(\mathbf{x}) \approx \sum_{\boldsymbol{\alpha}\in\mathcal{A}} c_{\boldsymbol{\alpha}}\Psi_{\boldsymbol{\alpha}}(\mathbf{x})$ in a multivariate orthogonal Polynomial Chaos Expansion (PCE), showing that Sobol' indices of any order follow \emph{analytically} from sums of squared PCE coefficients without additional model evaluations. Because full tensor-product bases grow combinatorially with dimension, \citet{blatman2011adaptive} proposed \emph{adaptive sparse PCEs} combining hyperbolic index truncation, Least Angle Regression (LARS), hybrid OLS refitting, and analytical leave-one-out (LOO) cross-validation error. Recent studies have applied data-driven HDMR and PCE directly to high-dimensional scientific machine learning: \citet{taskin2022graph} formulated HDMR-based nonlinear graph embedding for hyperspectral imagery, while \citet{celik2022biophysical} combined data-driven PCE with analytical Sobol' GSA for biophysical parameter estimation from radar imagery.
 
-In parallel, the XAI community independently converged on functional decomposition as a theoretical lens for feature attribution. \citet{lundberg2020from} developed TreeSHAP, an exact polynomial-time algorithm for Shapley values on tree ensembles that aggregates local attributions into global feature importance and pairwise interaction values. Directly bridging GSA and XAI, \citet{fel2021look} proposed the Sobol Attribution Method, applying Quasi-Monte Carlo Sobol' indices as a black-box post-hoc explainer that captures higher-order interactions more efficiently than perturbation baselines. Most notably, \citet{bordt2023from} established an exact mathematical equivalence between $k$-order Shapley interaction values and $k$-order Generalized Additive Models (the fANOVA/HDMR hierarchy), demonstrating that post-hoc Shapley explanations and intrinsically decomposable additive surrogates are two sides of the same functional decomposition. Yet a critical vulnerability persists across both lineages: standard Sobol' indices \citep{sobol2001global,sudret2008global} and interventional/marginal Shapley approximations assume input independence. \citet{aas2021explaining} showed that when features are dependent, evaluating models on off-manifold independent perturbations produces severely distorted attributions, motivating conditional expectation estimators (e.g., Gaussian copulas and empirical conditionals) at substantial computational cost.
+In parallel, theoretical connections between GSA and game-theoretic XAI have matured. \citet{owen2014sobol} proved that under independent inputs, variance-based Shapley values are strictly bracketed between first-order ($S_j$) and total-order ($S_{T_j}$) Sobol' indices. Because classical Sobol' indices lose their unique additive variance interpretation under correlated inputs, \citet{song2016shapley} extended \emph{Shapley effects} to dependent variables, showing they allocate total output variance uniquely and non-negatively via Monte Carlo estimation. Within tree-ensemble XAI, \citet{lundberg2020from} introduced TreeSHAP for exact polynomial-time local and pairwise-interaction Shapley attributions, while \citet{fel2021look} adapted Quasi-Monte Carlo Sobol' indices into a black-box post-hoc attribution method. Bridging both paradigms, \citet{bordt2023from} proved an exact correspondence between $k$-order Shapley interaction values and $k$-order Generalized Additive Models (the fANOVA/HDMR hierarchy). Nevertheless, feature dependence remains a persistent obstacle: \citet{aas2021explaining} demonstrated that marginal/independent Shapley approximations evaluate models off-manifold when features are correlated, requiring costly conditional-distribution estimators.
 
-\subsection{Evaluating Explanation Quality and the Disagreement Problem}
-As interpretable surrogates and post-hoc explainers proliferated, evaluating whether an explanation is \emph{trustworthy} became a central research challenge. In a comprehensive systematic review of over 300 studies, \citet{nauta2023anecdotal} synthesized quantitative XAI evaluation into 12 conceptual properties (the Co-12 framework), emphasizing \emph{correctness} (faithfulness to the underlying model), \emph{completeness}, \emph{consistency}, \emph{compactness}, and \emph{continuity}. Crucially, \citet{nauta2023anecdotal} observed that most studies evaluate only one or two properties in isolation---typically predictive accuracy or anecdotal visual inspection---rarely jointly auditing surrogate fidelity and explanation consistency.
+\subsection{Quantitative Evaluation of Explanation Quality}
+Evaluating whether an explanation is trustworthy requires multi-dimensional criteria rather than anecdotal inspection. Surveying over 300 XAI publications, \citet{nauta2023anecdotal} organized quantitative evaluation into 12 properties (the Co-12 framework), including \emph{correctness} (faithfulness), \emph{completeness}, \emph{consistency}, \emph{compactness}, and \emph{continuity}, and noted that most empirical studies assess only one or two dimensions in isolation. Complementary empirical audits by \citet{krishna2024disagreement} formalized the \emph{disagreement problem}, showing across tabular, text, and image tasks that widely used post-hoc explainers frequently disagree on top-$k$ feature rankings and relative magnitudes. Distilling a teacher into a PCE-HDMR student eliminates post-hoc approximation error \emph{relative to the student itself} (as Sobol' indices are exact for the polynomial surrogate), yet trustworthiness still hinges on two unresolved questions: how accurately the student reproduces the teacher's decision surface, and whether its analytical Sobol' explanations agree with other interpretable students and post-hoc teacher explainers in correlated, high-dimensional spaces.
 
-Empirical evidence has underscored the danger of relying on any single explanation method. \citet{krishna2024disagreement} formalized the \emph{disagreement problem} in explainable machine learning, demonstrating across real-world tabular, text, and image benchmarks that state-of-the-art explainers (such as LIME, SHAP, and gradient methods) routinely disagree on top-$k$ feature rankings, feature signs, and relative importance magnitudes, leaving practitioners without principled resolution criteria. While distilling a black box into an analytically decomposable PCE-HDMR student avoids post-hoc approximation error \emph{with respect to the student itself} (since Sobol' indices are exact for the student), it shifts the trustworthiness question to two coupled fronts: how faithfully the student reproduces the frozen teacher's decision surface, and whether its analytical Sobol' explanations remain consistent with alternative interpretable students and post-hoc teacher explainers when input dimensionality and feature correlation grow.
-
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Comparative synthesis of representative studies across interpretable distillation, functional decomposition/GSA, and XAI evaluation.}
+\caption{Comparative Synthesis of Key Peer-Reviewed Studies Across Interpretable Distillation, Functional Decomposition/GSA, and XAI Evaluation.}
 \label{tab:lit_summary}
 \scriptsize
 \setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.12}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{1.95cm}>{\raggedright\arraybackslash}p{1.55cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}X@{}}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{2.05cm}>{\raggedright\arraybackslash}p{2.05cm}>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Study} & \textbf{Paradigm} & \textbf{Model / Explainer} & \textbf{Interactions} & \textbf{Input Dep.} & \textbf{Key Contribution \& Limitation} \\
 \midrule
-\citet{craven1996extracting} & Model extraction & Decision tree (TREPAN) & High-order (splits) & Empirical & First neural-to-tree distillation; axis-aligned step bias and split instability. \\
+\citet{craven1996extracting} & Model extraction & Decision tree (TREPAN) & High-order ($m$-of-$n$) & Empirical & Active oracle querying for tree extraction; piecewise-constant bias. \\
 \citet{rabitz1999general} & Functional decomp. & HDMR hierarchy & Hierarchical ($1,2,\dots$) & Indep.\ (std.) & Formalizes low-order functional expansion; lacks sparse high-$d$ selection. \\
-\citet{sobol2001global} & Global sens.\ analysis & Sobol' indices (MC) & All orders ($S_i, S_{T_i}$) & Independent & Unique fANOVA variance indices; costly Monte Carlo sampling on black boxes. \\
-\citet{sudret2008global} & Surrogate + GSA & Full PCE & All orders (exact) & Independent & Analytical Sobol' indices from PCE coefs; curse of dimensionality in full basis. \\
-\citet{blatman2011adaptive} & Sparse surrogate & LARS-PCE & Hyperbolic sparse & Independent & Scales PCE via LARS + LOO; assumes independent marginals for Sobol' exactness. \\
-\citet{tan2018distill} & Interpretable KD & Distilled $\text{GA}^2\text{M}$ & Main + pairwise & Empirical & Audits black boxes via logit distillation; non-unique shapes under collinearity. \\
-\citet{rudin2019stop} & Glass-box critique & Intrinsic models & Model-dependent & Empirical & Exposes unfaithfulness of post-hoc XAI; does not address distilling existing teachers. \\
-\citet{lundberg2020from} & Post-hoc XAI & TreeSHAP & Exact pairwise & Path-dep. & Fast exact Shapley values for trees; post-hoc only, spreads credit across proxies. \\
-\citet{aas2021explaining} & Dependent XAI & Conditional SHAP & All orders & Dependent & Fixes off-manifold bias via conditional dist.; high cost, post-hoc approximation. \\
-\citet{agarwal2021neural} & Intrinsic additive & NAM & Main effects & Empirical & Smooth neural shape functions; omits interactions unless explicitly extended. \\
-\citet{fel2021look} & Post-hoc GSA-XAI & Sobol Attribution & Main + total & Independent & Brings Sobol' GSA to black-box XAI; still post-hoc QMC, no glass-box student. \\
-\citet{celik2022biophysical} & Data-driven PCE & PCE + Sobol' GSA & Sparse polynomial & Independent & Demonstrates real-world data-driven PCE-GSA; direct regression, not KD. \\
-\citet{bordt2023from} & XAI theory & Shapley--GAM equiv. & $k$-order fANOVA & Indep./Cond. & Unifies Shapley values and $k$-order GAMs; theoretical, no distillation study. \\
-\citet{nauta2023anecdotal} & XAI evaluation & Co-12 taxonomy & Method-agnostic & N/A & Systematic quantitative XAI evaluation criteria; notes scarce multi-metric audits. \\
-\citet{krishna2024disagreement} & XAI reliability & Multi-explainer audit & Method-dependent & Empirical & Documents widespread explainer disagreement; focuses on post-hoc methods only. \\
+\citet{sobol2001global} & Global sens.\ analysis & Sobol' indices (MC) & All orders ($S_i, S_{T_i}$) & Independent & Unique fANOVA variance indices; costly Monte Carlo sampling. \\
+\citet{bucilua2006model} & Model compression & Distilled compact model & Model-dependent & Empirical & Soft-target ensemble compression; focused on speed, not XAI auditing. \\
+\citet{sudret2008global} & Surrogate + GSA & Full PCE & All orders (exact) & Independent & Analytical Sobol' indices from PCE coefs; full basis scales poorly in $d$. \\
+\citet{blatman2011adaptive} & Sparse surrogate & LARS-PCE + LOO & Hyperbolic sparse & Independent & Adaptive sparse PCE with analytical LOO; assumes independent inputs. \\
+\citet{owen2014sobol,song2016shapley} & GSA--Game theory & Shapley effects & All orders & Dep.\ (Song) & Brackets Shapley via Sobol' and handles dependence; costly MC estimation. \\
+\citet{tan2018distill} & Interpretable KD & Distilled $\text{GA}^2\text{M}$ & Main + pairwise & Empirical & Compares distilled vs.\ direct glass-box; collinearity hinders identifiability. \\
+\citet{rudin2019stop} & Glass-box critique & Intrinsic models & Model-dependent & Empirical & Critiques unfaithful post-hoc XAI; does not address distilling existing teachers. \\
+\citet{lundberg2020from} & Post-hoc XAI & TreeSHAP & Exact pairwise & Path-dep. & Exact Shapley attributions for trees; post-hoc only, spreads proxy credit. \\
+\citet{aas2021explaining} & Dependent XAI & Conditional SHAP & All orders & Dependent & Mitigates off-manifold bias via conditional dist.; high computational cost. \\
+\citet{agarwal2021neural} & Intrinsic additive & NAM & Main effects & Empirical & Smooth neural shape functions; omits interactions unless explicitly added. \\
+\citet{fel2021look} & Post-hoc GSA-XAI & Sobol Attribution & Main + total & Independent & Applies QMC Sobol' indices to black-box XAI; post-hoc, no student model. \\
+\citet{celik2022biophysical} & Data-driven PCE & PCE + Sobol' GSA & Sparse polynomial & Independent & Applied data-driven PCE-GSA on SAR data; direct regression, not KD. \\
+\citet{bordt2023from} & XAI theory & Shapley--GAM equiv. & $k$-order fANOVA & Indep./Cond. & Unifies $k$-order Shapley values and GAMs; theoretical, no KD study. \\
+\citet{nauta2023anecdotal} & XAI evaluation & Co-12 taxonomy & Method-agnostic & N/A & Systematic XAI evaluation framework; notes scarce joint fidelity--agreement audits. \\
+\citet{krishna2024disagreement} & XAI reliability & Multi-explainer audit & Method-dependent & Empirical & Documents widespread explainer disagreement; focuses on post-hoc methods. \\
 \bottomrule
 \end{tabularx}
-\end{table}
+\end{table*}
 
-\subsection{Two Open Research Problems Emerging from the Literature}
-Synthesizing Table~\ref{tab:lit_summary} reveals two fundamental gaps that existing work does not resolve:
-
+\subsection{Two Open Research Problems}
+Synthesizing Table~\ref{tab:lit_summary} highlights two open problems not answered by existing work:
 \begin{enumerate}
     \item \textbf{Dependence-Consistent Analytical Explanations in Distilled PCE-HDMR Students.}
-    While \citet{sudret2008global} and \citet{blatman2011adaptive} derive closed-form Sobol' indices from PCE coefficients, their analytical variance decomposition holds strictly under mutually independent inputs. Conversely, dependence-aware attribution methods such as conditional Shapley estimation \citep{aas2021explaining} operate post-hoc and incur prohibitive computational overhead in high dimensions, without producing a self-contained interpretable surrogate. Real tabular datasets exhibit pervasive feature collinearity (e.g., sensor readings or molecular descriptors), under which marginal transformations to $[-1,1]^d$ leave non-zero cross-covariances between polynomial basis terms, causing analytical Sobol' variance sums ($\sum c_{\boldsymbol{\alpha}}^2$) to diverge from the student's true empirical variance. Existing work does not provide a scalable distillation framework that preserves both closed-form analytical decomposability and statistical validity under dependent tabular inputs.
+    Analytical Sobol' indices from PCE coefficients \citep{sudret2008global,blatman2011adaptive} rely on mutually independent inputs so that the polynomial basis is empirically orthogonal. Conversely, dependence-aware variance attributions such as Shapley effects \citep{song2016shapley} and conditional SHAP \citep{aas2021explaining} require expensive sampling or conditional density estimation and do not yield a self-contained surrogate. On correlated tabular data, marginal transforms to $[-1,1]^d$ leave non-zero basis cross-covariances, causing analytical variance sums ($\sum c_{\boldsymbol{\alpha}}^2$) to diverge from empirical output variance. No scalable distillation framework currently provides both closed-form analytical explanations and statistical validity under arbitrary input dependence.
 
-    \item \textbf{Fidelity--Identifiability Decoupling in High-Dimensional Interpretable Distillation.}
-    The XAI evaluation literature \citep{nauta2023anecdotal,krishna2024disagreement} has documented severe disagreement among post-hoc explainers, while interpretable distillation work \citep{tan2018distill,gou2021knowledge} typically optimizes and reports predictive fidelity (agreement or $R^2$ against teacher outputs). Yet existing studies do not establish when high teacher--student fidelity actually guarantees \emph{explanation identifiability}: in high-dimensional correlated feature spaces ($d \ge 100$), two sparse interpretable students (e.g., a distilled tree and a sparse PCE-HDMR) can achieve nearly identical fidelity to the same frozen teacher while selecting disjoint representatives from correlated feature clusters, yielding severely conflicting explanations. Understanding how dimensionality, interaction truncation, and regularization jointly govern the gap between predictive fidelity and explanation agreement remains an open problem.
+    \item \textbf{Fidelity--Identifiability Decoupling in High-Dimensional Distillation.}
+    While \citet{nauta2023anecdotal} and \citet{krishna2024disagreement} document post-hoc explainer disagreement and \citet{tan2018distill} note non-uniqueness in additive distillation, existing work lacks a systematic characterization of how predictive fidelity and explanation agreement decouple as dimensionality $d$ and collinearity increase. In high-dimensional spaces ($d \ge 100$), two sparse students can approximate the same frozen teacher with comparable predictive fidelity while selecting largely disjoint representatives from correlated feature clusters, leaving practitioners unable to infer explanation trustworthiness from fidelity metrics alone.
 \end{enumerate}
 
 \clearpage
 % ============================================================================
-% PART B — IMPLEMENTATION AND EXPERIMENTS (PAGES 4-8, TOTAL <= 8 PAGES)
+% PART B — IMPLEMENTATION AND EXPERIMENTS
 % ============================================================================
 \section{Part B: Implementation and Experiments}
 \label{sec:experiments}
 
-\subsection{B1. Datasets and Selection Rationale}
-To evaluate interpretable distillation across contrasting dimensional regimes without relying on standard toy benchmarks, we selected two real-world scientific tabular binary classification datasets from the UCI Machine Learning Repository (fetched reproducibly via OpenML):
-
+\subsection{B1. Datasets and Experimental Protocol}
+We evaluate interpretable distillation on two real scientific tabular binary classification datasets from the UCI Machine Learning Repository (fetched via OpenML, excluding toy benchmarks):
 \begin{itemize}
-    \item \textbf{MAGIC Gamma Telescope} (UCI / OpenML ID 1120; $n = 19{,}020$, $d = 10$, positive class rate $64.8\%$): Generated from atmospheric Cherenkov telescope imaging parameters (e.g., \texttt{fAlpha}, \texttt{fLength}, \texttt{fWidth}, \texttt{fSize}, \texttt{fConc}) to separate high-energy gamma-ray signals from hadronic background showers. All $10$ features are continuous with no missing values, satisfying the moderate-dimensional criterion ($8$--$30$ features, $\ge 2{,}000$ samples). It features smooth physical geometry alongside strong natural collinearity (median $|r| = 0.187$, $\max |r| = 0.976$ between \texttt{fConc} and \texttt{fConc1}; $13.3\%$ of feature pairs exceed $|r| > 0.7$).
-    \item \textbf{Musk (Version 2)} (UCI / OpenML ID 1116; $n = 6{,}598$, $d = 166$, positive class rate $15.4\%$): A real cheminformatics benchmark predicting whether low-energy molecular conformations exhibit a musk odor from $166$ continuous distance measurements along rays from the molecular origin to its surface. It satisfies the high-dimensional criterion ($\ge 100$ features, $\ge 2{,}000$ samples) and introduces three realistic challenges: class imbalance, high dimensionality ($13{,}695$ potential pairwise interactions), and pervasive collinearity across adjacent surface rays (median $|r| = 0.205$, $\max |r| = 0.986$, $6.7\%$ of pairs with $|r| > 0.7$).
+    \item \textbf{MAGIC Gamma Telescope} (UCI / OpenML ID 1120; $n = 19{,}020$, $d = 10$, positive rate $64.8\%$): Continuous Cherenkov imaging parameters separating gamma signals from hadronic background. It satisfies the moderate-dimensional requirement ($8$--$30$ features, $\ge 2{,}000$ samples) and exhibits natural collinearity (median $|r| = 0.187$, $\max |r| = 0.976$ between \texttt{fConc} and \texttt{fConc1}; $13.3\%$ of pairs exceed $|r| > 0.7$).
+    \item \textbf{Musk Version 2} (UCI / OpenML ID 1116; $n = 6{,}598$, $d = 166$, positive rate $15.4\%$): Continuous molecular surface-ray distances predicting musk odor. It satisfies the high-dimensional requirement ($\ge 100$ features, $\ge 2{,}000$ samples) with class imbalance, $13{,}695$ candidate pairwise interactions, and strong collinearity across adjacent rays (median $|r| = 0.205$, $\max |r| = 0.986$, $6.7\%$ of pairs $> 0.7$).
 \end{itemize}
+Both datasets are strictly continuous with zero missing values, avoiding categorical-encoding confounds when comparing axis-aligned trees with orthogonal polynomials. All experiments use \textbf{5-fold stratified cross-validation} (\texttt{random\_state=42}), reporting fold-level $\text{mean}\pm\text{SD}$. Pairwise student comparisons are evaluated via two-sided paired $t$-tests across folds and exact two-sided McNemar's tests on pooled out-of-fold (OOF) test predictions across all $n$ instances.
 
-Both datasets are strictly continuous, allowing direct apples-to-apples comparison between axis-aligned partitioning (decision trees) and smooth orthogonal polynomial expansions (PCE-HDMR) without confounding categorical-encoding artifacts. Each dataset is partitioned using a fixed stratified $70\%/15\%/15\%$ train/validation/test split (\texttt{random\_state=42}); all reported metrics are evaluated strictly on the held-out test set ($n_{\text{test}} = 2{,}853$ for MAGIC; $n_{\text{test}} = 990$ for Musk~v2).
+\subsection{B2. Frozen Teacher, Distilled Students, Controls, and Verification}
+\paragraph*{Frozen Teacher and Post-Hoc Explainer}
+In each fold, we train a \texttt{LightGBM} GBDT teacher (learning rate $0.05$, $31$ leaves/tree, row/column subsampling $0.8$, early stopping with patience $40$ on a $15\%$ inner validation split) and freeze it. Both students regress the frozen teacher's continuous log-odds $z_T(\mathbf{x}) = \log\frac{p_T(\mathbf{x})}{1-p_T(\mathbf{x})}$ \citep{bucilua2006model,gou2021knowledge}, converting predictions via $\hat{p}_S(\mathbf{x})=\sigma(\hat{z}_S(\mathbf{x}))$ and $\hat{y}_S(\mathbf{x})=\mathbb{I}[\hat{z}_S(\mathbf{x})\ge 0]$. Exact \textbf{TreeSHAP} \citep{lundberg2020from} is applied to the frozen teacher in the same log-odds space so that all three global explanations target the identical function $z_T(\mathbf{x})$.
 
-\subsection{B2. Frozen Teacher, Interpretable Students, and Post-Hoc Baseline}
-\paragraph{Frozen Black-Box Teacher.}
-On each dataset, we train a Gradient Boosted Decision Tree teacher (\texttt{LightGBM}, $300$ trees, learning rate $0.05$, $31$ leaves/tree, row/column subsampling $0.8$) on $(X_{\text{train}}, y_{\text{train}})$ and freeze its parameters. Rather than distilling hard labels, both students regress the teacher's continuous log-odds output $z_T(\mathbf{x}) = \log\frac{p_T(\mathbf{x})}{1-p_T(\mathbf{x})}$, which preserves decision margins without sigmoid saturation \citep{tan2018distill,gou2021knowledge}. Student class probabilities and predictions are obtained via $\hat{p}_S(\mathbf{x}) = \sigma(\hat{z}_S(\mathbf{x}))$ and $\hat{y}_S(\mathbf{x}) = \mathbb{I}[\hat{z}_S(\mathbf{x}) \ge 0]$. Crucially, the post-hoc explainer applied to the frozen teacher---\textbf{TreeSHAP} \citep{lundberg2020from}---also explains $z_T(\mathbf{x})$ in log-odds space, ensuring that all three explanation methods target the exact same scalar function.
-
-\paragraph{Two Contrasting Interpretable Students.}
-We select two distinct literature methods that embody opposite structural inductive biases:
+\paragraph*{Two Contrasting Interpretable Students and Direct Controls}
 \begin{enumerate}
-    \item \textbf{Distilled Decision Tree} \citep{craven1996extracting}: A depth-bounded CART regression tree (\texttt{min\_samples\_leaf=10}) fitted to $(X_{\text{train}}, z_T(X_{\text{train}}))$. Its interpretability is controlled by maximum depth $d \in \{2,3,4,5,6,7,8,10,12,15\}$ (equivalently, leaf count $L \le 2^d$). Global explanations are given by normalized variance-reduction (impurity) feature importances summing to $1$. We chose this method because rule-based axis-aligned trees represent the canonical, most widely deployed interpretable distillation baseline.
-    \item \textbf{Distilled Sparse PCE-HDMR} \citep{rabitz1999general,sudret2008global,blatman2011adaptive}: Directly aligned with the research context, each feature $x_j$ is mapped to $u_j = 2\hat{F}_j(x_j)-1 \in [-1,1]$ via the empirical marginal probability integral transform fitted on $X_{\text{train}}$, where normalized Legendre polynomials $\tilde{P}_k(u_j) = \sqrt{2k+1}\,P_k(u_j)$ are orthonormal with respect to $\mathcal{U}[-1,1]$. We construct a second-order HDMR candidate basis of main effects and pairwise interactions: for MAGIC ($d=10$), main degree $p_1=5$ and pairwise total degree $p_2=4$ ($320$ candidate terms); for Musk~v2 ($d=166$), main degree $p_1=3$ across all $166$ features plus bilinear $(1,1)$ interactions among the top-$40$ features screened by main-effect ridge energy ($1{,}278$ candidate terms). Following \citet{blatman2011adaptive}, we rank candidate terms via Least Angle Regression (LARS) and refit the top-$K$ active terms via hybrid LARS-OLS (with tiny $\ell_2$ stabilization $10^{-6}n$ against collinearity). Interpretability is controlled by the sparsity budget $K$ (number of active polynomial terms). Global explanations are computed \emph{analytically} from the fitted coefficients as first-order ($S_j$) and normalized total-order ($\tilde{S}_{T_j}$) Sobol' indices \citep{sudret2008global}:
-    \begin{equation}
-        D = \sum_{\boldsymbol{\alpha}\neq\mathbf{0}} c_{\boldsymbol{\alpha}}^2, \qquad
-        S_j = \frac{1}{D}\sum_{\boldsymbol{\alpha}\in\mathcal{A}_j^{\text{main}}} c_{\boldsymbol{\alpha}}^2, \qquad
-        S_{T_j} = \frac{1}{D}\sum_{\boldsymbol{\alpha}:\,\alpha_j>0} c_{\boldsymbol{\alpha}}^2, \qquad
-        \tilde{S}_{T_j} = \frac{S_{T_j}}{\sum_{\ell=1}^d S_{T_\ell}}.
+    \item \textbf{Distilled Decision Tree (CART Logit Distillation)} \citep{bucilua2006model,gou2021knowledge}: A depth-constrained CART regression tree (\texttt{min\_samples\_leaf=10}) fitted to $(X_{\text{train}}, z_T(X_{\text{train}}))$, sweeping max depth $d \in \{2,\dots,15\}$ (leaf count $L \le 2^d$). Unlike active-querying TREPAN \citep{craven1996extracting}, this passive logit-distilled CART isolates pure response-based distillation on the empirical distribution. Global importances are normalized variance-reduction scores.
+    \item \textbf{Distilled Sparse PCE-HDMR} \citep{rabitz1999general,sudret2008global,blatman2011adaptive}: Inputs are mapped to $u_j = 2\hat{F}_j(x_j)-1 \in [-1,1]$ via the fold's empirical marginal probability integral transform (PIT), using orthonormal Legendre polynomials $\tilde{P}_k(u_j) = \sqrt{2k+1}\,P_k(u_j)$. We build a second-order HDMR basis: for MAGIC ($d=10$), main degree $p_1=5$ and pairwise total degree $p_2=4$ ($320$ terms); for Musk~v2 ($d=166$), main degree $p_1=3$ across all $166$ features plus bilinear $(1,1)$ interactions among the top-$40$ features selected via main-effect ridge energy ($1{,}278$ terms). Terms are ordered by LARS and refitted via hybrid LARS-OLS ($\ell_2$ stabilization $10^{-6}n$) across sparsity budgets $K$ \citep{blatman2011adaptive}, recording the analytical hat-matrix LOO score $Q^2_{\text{LOO}} = 1 - \frac{1}{n\operatorname{Var}(z_T)}\sum_i (\frac{z_{T,i}-\hat{z}_i}{1-h_i})^2$. Analytical Sobol' indices follow \citet{sudret2008global}:
+    \begin{align}
+        D &= \sum_{\boldsymbol{\alpha}\neq\mathbf{0}} c_{\boldsymbol{\alpha}}^2, &
+        S_j &= \frac{1}{D}\sum_{\boldsymbol{\alpha}\in\mathcal{A}_j^{\text{main}}} c_{\boldsymbol{\alpha}}^2, \nonumber\\
+        S_{T_j} &= \frac{1}{D}\sum_{\boldsymbol{\alpha}:\,\alpha_j>0} c_{\boldsymbol{\alpha}}^2, &
+        \tilde{S}_{T_j} &= \frac{S_{T_j}}{\sum_{\ell=1}^d S_{T_\ell}}.
         \label{eq:sobol}
-    \end{equation}
+    \end{align}
 \end{enumerate}
+Following \citet{tan2018distill}, we also fit \emph{direct-supervised} (non-distilled) controls at the reference complexity (CART classifier on $y_{\text{train}}$; Sparse PCE-HDMR on smoothed hard log-odds $\pm 3$) to test whether distillation improves over direct training. Unit tests (\texttt{tests/test\_students.py}) verify Legendre orthonormality, exact recovery of closed-form Ishigami Sobol' indices within $0.015$ ($Q^2_{\text{LOO}}>0.995$), and agreement between analytical hat-matrix LOO MSE and brute-force LOO refitting to $<10^{-8}$.
 
-\subsection{(a) Teacher--Student Fidelity and Predictive Retention}
-Because binary label agreement alone masks probabilistic miscalibration and margin distortion, we measure fidelity to the frozen teacher using four complementary metrics on the held-out test set: (1)~\textbf{Label Agreement} $\text{Agr} = \frac{1}{n}\sum_i \mathbb{I}[\hat{y}_S(\mathbf{x}_i)=\hat{y}_T(\mathbf{x}_i)]$; (2)~\textbf{Logit $R^2$} ($R^2_{\text{logit}}$), measuring explained variance of the teacher's log-odds $z_T$; (3)~\textbf{Probability MAE} $\frac{1}{n}\sum_i |p_T(\mathbf{x}_i)-\hat{p}_S(\mathbf{x}_i)|$; and (4)~\textbf{Binary KL Divergence} $D_{\text{KL}}(p_T \| \hat{p}_S)$ in nats. Alongside fidelity, we report ground-truth test accuracy, AUROC, and F1 to quantify accuracy loss relative to the teacher.
-
-Table~\ref{tab:fidelity} summarizes performance at interpretable \emph{reference operating points} (chosen at the elbow of each trade-off curve: Tree $d=5$ [$L=32$] and PCE $K=32$ on MAGIC; Tree $d=6$ [$L=46$] and PCE $K=80$ on Musk~v2) as well as at each student's maximum tested complexity. On MAGIC, Sparse PCE-HDMR strictly dominates the Distilled Decision Tree at an identical $32$-unit complexity budget: $91.90\%$ vs.\ $88.96\%$ label agreement ($+2.94$~pp), $R^2_{\text{logit}} = 0.836$ vs.\ $0.786$, nearly half the KL divergence ($0.073$ vs.\ $0.132$~nats), and $+3.08$~pp higher ground-truth accuracy ($85.03\%$ vs.\ $81.95\%$). At higher capacity ($K=223$), PCE-HDMR recovers $95.58\%$ teacher agreement and $88.08\%$ test accuracy---within $0.35$~pp of the black-box teacher---whereas even an uninterpretable $809$-leaf tree stalls at $92.25\%$ agreement and $85.24\%$ accuracy. On high-dimensional Musk~v2, the frozen teacher achieves near-ceiling performance ($99.29\%$ accuracy, $0.9998$ AUROC). Both interpretable students achieve strong label agreement ($94.65\%$ for Tree, $95.15\%$ for PCE) and lose $\approx 4.9$--$5.2$~pp in accuracy; notably, PCE-HDMR again yields substantially better probabilistic fidelity ($D_{\text{KL}} = 0.165$ vs.\ $0.282$~nats; AUROC $0.971$ vs.\ $0.956$) despite slightly lower logit $R^2$ at the reference point ($0.788$ vs.\ $0.807$).
-
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Held-out test fidelity (vs.\ frozen LightGBM teacher) and predictive performance (vs.\ ground truth) at interpretable reference operating points and maximum complexity.}
+\caption{5-Fold Cross-Validation Fidelity (vs.\ Frozen LightGBM Teacher), Calibration, and Predictive Performance (Mean $\pm$ SD).}
 \label{tab:fidelity}
 \scriptsize
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{3.5pt}
 \renewcommand{\arraystretch}{1.12}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
-\textbf{Dataset} & \textbf{Model (Complexity)} & \textbf{Agr.} & \textbf{$R^2_{\text{logit}}$} & \textbf{Prob.\ MAE} & \textbf{KL (nats)} & \textbf{Acc.} & \textbf{AUROC} & \textbf{F1} \\
+\textbf{Dataset} & \textbf{Model (Complexity)} & \textbf{Agr.} & \textbf{$R^2_{\text{logit}}$} & \textbf{KL (nats)} & \textbf{Acc.} & \textbf{AUROC} & \textbf{Brier} & \textbf{ECE} \\
 \midrule
-\multirow{5}{*}{MAGIC ($d=10$)}
-  & Teacher: LightGBM (frozen)          & 1.000 & 1.000 & 0.000 & 0.000 & 0.8843 & 0.9327 & 0.9137 \\
-  & Ref.\ Tree ($d=5, L=32$)            & 0.8896 & 0.7863 & 0.1160 & 0.1323 & 0.8195 & 0.8552 & 0.8671 \\
-  & Ref.\ PCE-HDMR ($K=32$)             & \textbf{0.9190} & \textbf{0.8361} & \textbf{0.0960} & \textbf{0.0726} & \textbf{0.8503} & \textbf{0.8926} & \textbf{0.8901} \\
-  & Max Tree ($d=15, L=809$)            & 0.9225 & 0.8985 & 0.0882 & 0.1095 & 0.8524 & 0.9037 & 0.8884 \\
-  & Max PCE-HDMR ($K=223$)              & \textbf{0.9558} & \textbf{0.9419} & \textbf{0.0562} & \textbf{0.0329} & \textbf{0.8808} & \textbf{0.9293} & \textbf{0.9102} \\
+\multirow{7}{*}{MAGIC ($d=10$)}
+  & Teacher: LightGBM (frozen)          & 1.000 & 1.000 & 0.000 & 0.8829$\pm$0.0055 & 0.9381$\pm$0.0037 & 0.0861$\pm$0.0034 & 0.0152$\pm$0.0021 \\
+  & Direct Tree ($d=5$, control)        & 0.8873$\pm$0.0110 & 0.6297$\pm$0.0110 & 0.1241$\pm$0.0089 & 0.8263$\pm$0.0057 & 0.8670$\pm$0.0021 & 0.1269$\pm$0.0023 & 0.0171$\pm$0.0058 \\
+  & Ref.\ Distilled Tree ($d=5, L=32$)  & 0.8848$\pm$0.0092 & 0.7833$\pm$0.0093 & 0.1380$\pm$0.0106 & 0.8263$\pm$0.0057 & 0.8663$\pm$0.0041 & 0.1316$\pm$0.0033 & 0.0556$\pm$0.0065 \\
+  & Direct PCE ($K=32$, control)        & 0.9191$\pm$0.0081 & 0.7223$\pm$0.0192 & 0.0837$\pm$0.0068 & 0.8542$\pm$0.0080 & 0.9028$\pm$0.0050 & 0.1100$\pm$0.0037 & 0.0328$\pm$0.0031 \\
+  & Ref.\ Distilled PCE ($K=32$)        & \textbf{0.9081$\pm$0.0087} & \textbf{0.8376$\pm$0.0191} & \textbf{0.0817$\pm$0.0089} & \textbf{0.8486$\pm$0.0069} & \textbf{0.9006$\pm$0.0048} & \textbf{0.1119$\pm$0.0041} & \textbf{0.0233$\pm$0.0029} \\
+  & Max Distilled Tree ($d=15, L{\approx}938$) & 0.9276$\pm$0.0043 & 0.9024$\pm$0.0082 & 0.0631$\pm$0.0083 & 0.8593$\pm$0.0058 & 0.9122$\pm$0.0046 & 0.1059$\pm$0.0028 & 0.0368$\pm$0.0021 \\
+  & Max Distilled PCE ($K{\approx}203$) & \textbf{0.9510$\pm$0.0042} & \textbf{0.9377$\pm$0.0052} & \textbf{0.0316$\pm$0.0036} & \textbf{0.8767$\pm$0.0055} & \textbf{0.9316$\pm$0.0038} & \textbf{0.0914$\pm$0.0035} & \textbf{0.0127$\pm$0.0009} \\
 \midrule
-\multirow{5}{*}{Musk~v2 ($d=166$)}
-  & Teacher: LightGBM (frozen)          & 1.000 & 1.000 & 0.000 & 0.000 & 0.9929 & 0.9998 & 0.9766 \\
-  & Ref.\ Tree ($d=6, L=46$)            & 0.9465 & \textbf{0.8065} & 0.0540 & 0.2815 & 0.9414 & 0.9558 & \textbf{0.7852} \\
-  & Ref.\ PCE-HDMR ($K=80$)             & \textbf{0.9515} & 0.7879 & \textbf{0.0517} & \textbf{0.1646} & \textbf{0.9444} & \textbf{0.9706} & 0.7843 \\
-  & Max Tree ($d=15, L=318$)            & 0.9404 & 0.8060 & 0.0568 & 0.3042 & 0.9354 & 0.9501 & 0.7746 \\
-  & Max PCE-HDMR ($K=346$)              & \textbf{0.9657} & \textbf{0.8394} & \textbf{0.0422} & \textbf{0.1066} & \textbf{0.9586} & \textbf{0.9854} & \textbf{0.8448} \\
+\multirow{7}{*}{Musk~v2 ($d=166$)}
+  & Teacher: LightGBM (frozen)          & 1.000 & 1.000 & 0.000 & 0.9927$\pm$0.0041 & 0.9998$\pm$0.0001 & 0.0058$\pm$0.0026 & 0.0064$\pm$0.0034 \\
+  & Direct Tree ($d=6$, control)        & 0.9533$\pm$0.0054 & $-$0.0719$\pm$0.0865 & 0.1646$\pm$0.0193 & 0.9500$\pm$0.0030 & 0.9421$\pm$0.0038 & 0.0403$\pm$0.0010 & 0.0157$\pm$0.0045 \\
+  & Ref.\ Distilled Tree ($d=6, L{\approx}49$) & \textbf{0.9497$\pm$0.0102} & \textbf{0.7875$\pm$0.0250} & 0.3594$\pm$0.0356 & \textbf{0.9457$\pm$0.0066} & 0.9531$\pm$0.0079 & \textbf{0.0504$\pm$0.0052} & \textbf{0.0487$\pm$0.0046} \\
+  & Direct PCE ($K=80$, control)        & 0.9420$\pm$0.0040 & $-$0.5155$\pm$0.0789 & 0.1695$\pm$0.0050 & 0.9386$\pm$0.0059 & 0.9632$\pm$0.0093 & 0.0498$\pm$0.0042 & 0.0532$\pm$0.0074 \\
+  & Ref.\ Distilled PCE ($K=80$)        & 0.9435$\pm$0.0050 & 0.7615$\pm$0.0208 & \textbf{0.2354$\pm$0.0341} & 0.9398$\pm$0.0072 & \textbf{0.9701$\pm$0.0110} & 0.0524$\pm$0.0066 & 0.0494$\pm$0.0067 \\
+  & Max Distilled Tree ($d=15, L{\approx}329$) & 0.9482$\pm$0.0093 & 0.8238$\pm$0.0195 & 0.3020$\pm$0.0321 & 0.9451$\pm$0.0060 & 0.9714$\pm$0.0050 & 0.0488$\pm$0.0041 & 0.0476$\pm$0.0052 \\
+  & Max Distilled PCE ($K{\approx}310$) & \textbf{0.9648$\pm$0.0049} & \textbf{0.8511$\pm$0.0124} & \textbf{0.1220$\pm$0.0101} & \textbf{0.9615$\pm$0.0037} & \textbf{0.9903$\pm$0.0022} & \textbf{0.0338$\pm$0.0034} & \textbf{0.0324$\pm$0.0031} \\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{tabular}}
+\end{table*}
 
-\subsection{(b) Interpretability--Fidelity Trade-Off}
-Figure~\ref{fig:tradeoff} charts the Pareto frontier of teacher agreement, ground-truth accuracy, and logit $R^2$ across the full complexity sweeps of both students (leaves $L$ for trees; active basis terms $K$ for PCE-HDMR). Three structural patterns stand out:
+\subsection{(a) Teacher--Student Fidelity, Calibration, and Statistical Comparison}
+We evaluate fidelity via Label Agreement ($\text{Agr}$), Logit $R^2$ ($R^2_{\text{logit}}$), and Binary KL Divergence $D_{\text{KL}}(p_T \| \hat{p}_S)$, alongside ground-truth accuracy, AUROC, Brier score, and Expected Calibration Error (ECE) in Table~\ref{tab:fidelity}. Bold values compare the two \emph{distilled} students at matched reference and maximum complexity.
+
+On \textbf{MAGIC} ($d=10$), at an identical $32$-unit complexity budget ($L=32$ leaves vs.\ $K=32$ basis terms), Distilled PCE-HDMR outperforms the Distilled Tree across every metric: $+2.34$~pp teacher agreement ($p=0.0059$ paired $t$-test; exact McNemar $n_{10}=1{,}336$ vs.\ $n_{01}=891$, $p=3.7\times 10^{-21}$), $+0.054$ logit $R^2$ ($p=0.0094$), $-0.056$~nats KL divergence ($p=0.0004$), $+2.22$~pp ground-truth accuracy ($p=0.0003$; McNemar $p=3.0\times 10^{-19}$), and $+0.034$ AUROC ($p=0.0001$). At maximum complexity ($K\approx 203$), PCE-HDMR reaches $95.10\%$ agreement and $87.67\%$ accuracy ($0.62$~pp below the teacher, ECE $0.0127$).
+
+On \textbf{Musk~v2} ($d=166$), the comparison at interpretable reference points is more nuanced. Ref.\ Tree ($d=6, L\approx 49$) attains slightly higher mean agreement ($94.97\%$ vs.\ $94.35\%$) and logit $R^2$ ($0.788$ vs.\ $0.762$), though fold-level paired $t$-tests are not significant ($p=0.230$ and $p=0.262$; pooled OOF McNemar $n_{10}=125$ vs.\ $n_{01}=166$, $p=0.019$). Conversely, Ref.\ PCE-HDMR achieves statistically lower KL divergence ($0.235$ vs.\ $0.359$~nats; $p=0.0123$) and higher AUROC ($0.970$ vs.\ $0.953$; $p=0.0343$). At higher capacity ($K\approx 310$), PCE-HDMR exceeds the deepest tree on all metrics ($96.48\%$ vs.\ $94.82\%$ agreement; $0.851$ vs.\ $0.824$ $R^2_{\text{logit}}$; $0.990$ vs.\ $0.971$ AUROC).
+
+\paragraph*{Effect of Distillation vs.\ Direct Controls}
+Comparing distilled students against their direct-supervised controls reveals an important qualification: logit distillation yields large gains in \emph{log-odds functional fidelity} ($R^2_{\text{logit}}$ rises from $0.630$ to $0.783$ for Tree and $0.722$ to $0.838$ for PCE on MAGIC, and from negative $R^2_{\text{logit}}$ to $0.76$--$0.79$ on Musk~v2), but does \emph{not} significantly improve ground-truth classification accuracy at the reference complexities (MAGIC: Tree $p=0.970$, PCE $p=0.138$; Musk~v2: Tree $p=0.166$, PCE $p=0.528$). Thus, in our experiments, distillation primarily improves fidelity to the teacher's continuous decision surface rather than boosting raw accuracy beyond direct training.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig1_tradeoff.pdf}
+    \caption{5-fold CV interpretability--fidelity Pareto curves (mean $\pm$ 1 SD shaded) on MAGIC ($d=10$, top) and Musk~v2 ($d=166$, bottom). Left: teacher agreement (solid) and ground-truth accuracy (dashed) vs.\ frozen teacher accuracy (dotted). Right: held-out $R^2_{\text{logit}}$ alongside PCE-HDMR's analytical $Q^2_{\text{LOO}}$ (dotted triangles). Stars mark reference operating points.}
+    \label{fig:tradeoff}
+\end{figure*}
+
+\subsection{(b) Interpretability--Fidelity Trade-Off and Runtime}
+Fig.~\ref{fig:tradeoff} displays the 5-fold mean $\pm$ SD Pareto frontiers across complexity sweeps:
 \begin{enumerate}
-    \item \textbf{Smooth vs.\ piecewise-constant efficiency on moderate-$d$ data:} On MAGIC (Fig.~\ref{fig:tradeoff}a--b), PCE-HDMR sits strictly above the distilled tree across the entire complexity spectrum. Because astrophysical shower geometry produces smooth, curved decision boundaries in $(\texttt{fAlpha}, \texttt{fLength}, \texttt{fWidth}, \texttt{fSize})$, low-degree Legendre polynomials and pairwise interactions ($24$ of the $32$ active terms at $K=32$ are interactions, accounting for $16.8\%$ of analytical variance) approximate the teacher far more parsimoniously than axis-aligned staircases.
-    \item \textbf{Diminishing returns and tree overfitting in high dimensions:} On Musk~v2 (Fig.~\ref{fig:tradeoff}c--d), shallow trees ($L \le 70$, $d \le 7$) initially climb steeply in $R^2_{\text{logit}}$ (reaching $0.821$ at $d=7$), because greedy splits isolate sparse discriminative rays quickly. Beyond $d=7$, however, deeper trees \emph{degrade} on held-out data (agreement drops from $94.75\%$ at $d=7$ to $94.04\%$ at $d=15$; $R^2_{\text{logit}}$ drops from $0.821$ to $0.806$), reflecting variance inflation from partitioning $4{,}618$ samples across $166$ dimensions. In contrast, Sparse PCE-HDMR improves monotonically with $K$ up to $K=346$ ($96.57\%$ agreement, $R^2_{\text{logit}} = 0.839$), though it requires more terms ($K \ge 80$) to surpass the shallow tree's initial gain because $55$ of its $80$ active terms are spent covering main effects across $62$ distinct features.
-    \item \textbf{Cognitive budget vs.\ fidelity knee:} On both datasets, roughly $85$--$90\%$ of the achievable fidelity gain is captured before the interpretability knee ($L \le 32$--$46$ leaves or $K \le 32$--$80$ terms); pushing complexity an order of magnitude higher yields only $+2$--$4$~pp additional agreement at the cost of human auditability.
+    \item \textbf{Smooth vs.\ Axis-Aligned Efficiency:} On MAGIC (Fig.~\ref{fig:tradeoff}a--b), PCE-HDMR lies above the distilled tree across nearly the entire complexity range because smooth Hillas shower boundaries are approximated more compactly by low-degree orthogonal polynomials than by axis-aligned step functions.
+    \item \textbf{Tree Saturation vs.\ Monotonic PCE Scaling on High-$d$ Data:} On Musk~v2 (Fig.~\ref{fig:tradeoff}c--d), shallow trees ($d \le 7, L \le 70$) rise steeply by isolating discriminative rays quickly, then plateau and slightly degrade in agreement past $d=8$ ($95.1\% \to 94.8\%$) due to leaf fragmentation. Sparse PCE-HDMR climbs more gradually at small $K$ (allocating terms across main effects of $60+$ features) but scales monotonically up to $K\approx 310$.
+    \item \textbf{Analytical $Q^2_{\text{LOO}}$ Calibration and Explanation Speed:} Across both datasets, PCE-HDMR's analytical $Q^2_{\text{LOO}}$ tracks held-out test $R^2_{\text{logit}}$ closely (within $0.02$--$0.04$, Fig.~\ref{fig:tradeoff}b,d), enabling hyperparameter selection without an external validation set \citep{blatman2011adaptive}. Once fitted ($1.06\pm 0.86\text{ s}$ on MAGIC; $1.17\pm 0.33\text{ s}$ on Musk~v2), computing exact analytical Sobol' indices requires $0.058\pm 0.010\text{ ms}$ (MAGIC) and $0.131\pm 0.064\text{ ms}$ (Musk~v2), compared to $2.39\pm 0.52\text{ s}$ and $2.61\pm 0.69\text{ s}$ for TreeSHAP.
 \end{enumerate}
 
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=\textwidth]{figures/fig1_tradeoff.pdf}
-    \caption{Interpretability--fidelity Pareto curves on MAGIC ($d=10$, top) and Musk~v2 ($d=166$, bottom). Left: teacher agreement (solid) and ground-truth test accuracy (dashed) vs.\ frozen teacher accuracy (dotted). Right: log-odds approximation fidelity ($R^2_{\text{logit}}$). Stars mark the interpretable reference operating points.}
-    \label{fig:tradeoff}
-\end{figure}
-
-\subsection{(c) Explanation Agreement Across Students and Post-Hoc TreeSHAP}
-To evaluate whether the two interpretable students tell a consistent story---and whether they align with the frozen teacher's post-hoc TreeSHAP attributions---we compare all three normalized global importance vectors using Spearman rank correlation ($\rho$), Kendall's $\tau$, cosine similarity, and Top-$k$ Jaccard overlap (Table~\ref{tab:agreement} and Fig.~\ref{fig:explanations}).
-
-\paragraph{Moderate-Dimensional Regime (MAGIC, $d=10$).}
-All three methods exhibit substantial structural consensus. As shown in Fig.~\ref{fig:explanations}a, every method ranks \texttt{fAlpha} as the single most influential predictor (Tree $0.465$, PCE $\tilde{S}_{T_j} = 0.419$, TreeSHAP $0.302$), and all three place the four core Hillas ellipse parameters (\texttt{fAlpha}, \texttt{fLength}, \texttt{fWidth}, \texttt{fSize}) in the top five while assigning near-zero weight to \texttt{fM3Trans}, \texttt{fAsym}, and \texttt{fConc1}. Quantitatively, Tree and PCE-HDMR achieve perfect Top-$3$ Jaccard overlap ($1.000$) and $0.935$ cosine similarity ($\rho = 0.760$); PCE-HDMR and TreeSHAP achieve $0.927$ cosine similarity ($\rho = 0.697$), while Tree and TreeSHAP reach $\rho = 0.869$. Yet a telling divergence already appears on the collinear pair (\texttt{fConc}, \texttt{fConc1}, $|r| = 0.976$): TreeSHAP ranks \texttt{fConc} fourth ($0.111$), whereas PCE-HDMR absorbs its variance into correlated geometric features (\texttt{fSize}, \texttt{fLength}, \texttt{fWidth}), dropping \texttt{fConc} near zero.
-
-\paragraph{High-Dimensional Regime (Musk~v2, $d=166$).}
-In stark contrast to MAGIC, explanation agreement \emph{collapses} across every pair on Musk~v2 (Fig.~\ref{fig:explanations}b, Table~\ref{tab:agreement}): Spearman $\rho$ falls to $0.277$--$0.366$, Kendall $\tau$ to $0.216$--$0.302$, cosine similarity to $0.481$--$0.564$, and Top-$5$ Jaccard overlap to $0.111$--$0.250$. Although all three methods identify \texttt{f36} as a primary driver (\#1 for Tree [$0.242$] and TreeSHAP [$0.040$]; \#2 for PCE [$0.143$]), their remaining top features diverge sharply: Tree prioritizes \texttt{f124}, \texttt{f9}, \texttt{f162}, \texttt{f132}; PCE selects \texttt{f92}, \texttt{f1}, \texttt{f105}, \texttt{f109}; and TreeSHAP distributes attribution diffusely across dozens of correlated features (its top feature accounts for only $4.0\%$ of total importance, compared to $24.2\%$ for the tree and $14.5\%$ for sparse PCE). This provides a direct empirical manifestation of \citet{krishna2024disagreement}'s disagreement problem extended from post-hoc explainers to distilled glass-box students.
-
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Pairwise global explanation agreement at reference operating points across both datasets.}
+\caption{5-Fold Pairwise Global Explanation Agreement at Reference Operating Points (Mean $\pm$ SD).}
 \label{tab:agreement}
-\scriptsize
-\setlength{\tabcolsep}{5pt}
+\footnotesize
+\setlength{\tabcolsep}{4.8pt}
 \renewcommand{\arraystretch}{1.12}
 \begin{tabular}{@{}llccccc@{}}
 \toprule
-\textbf{Dataset} & \textbf{Comparison Pair} & \textbf{Spearman $\rho$} & \textbf{Kendall $\tau$} & \textbf{Cosine Sim.} & \textbf{Top-$k_1$ Jacc.} & \textbf{Top-$k_2$ Jacc.} \\
+\textbf{Dataset} & \textbf{Comparison Pair} & \textbf{Spearman $\rho$} & \textbf{Kendall $\tau$} & \textbf{Cosine Sim.} & \textbf{Top-$k_1$ Jaccard} & \textbf{Top-$k_2$ Jaccard} \\
 \midrule
-\multirow{3}{*}{MAGIC ($k_1{=}3, k_2{=}5$)}
-  & Distilled Tree vs.\ PCE-HDMR   & 0.760 & 0.629 & \textbf{0.935} & \textbf{1.000} & 0.667 \\
-  & Distilled Tree vs.\ TreeSHAP   & \textbf{0.869} & \textbf{0.719} & 0.856 & 0.500 & \textbf{1.000} \\
-  & PCE-HDMR vs.\ TreeSHAP         & 0.697 & 0.644 & 0.927 & 0.500 & 0.667 \\
+\multirow{3}{*}{MAGIC ($d=10$; $k_1{=}3, k_2{=}5$)}
+  & Distilled Tree vs.\ PCE-HDMR   & 0.777$\pm$0.032 & \textbf{0.622$\pm$0.049} & 0.906$\pm$0.057 & 0.600$\pm$0.224 & \textbf{0.733$\pm$0.149} \\
+  & Distilled Tree vs.\ TreeSHAP   & \textbf{0.788$\pm$0.088} & 0.601$\pm$0.109 & 0.849$\pm$0.009 & 0.500$\pm$0.000 & 0.667$\pm$0.000 \\
+  & PCE-HDMR vs.\ TreeSHAP         & 0.766$\pm$0.061 & 0.612$\pm$0.107 & \textbf{0.938$\pm$0.020} & \textbf{0.700$\pm$0.274} & \textbf{0.733$\pm$0.149} \\
 \midrule
-\multirow{3}{*}{Musk~v2 ($k_1{=}5, k_2{=}10$)}
-  & Distilled Tree vs.\ PCE-HDMR   & 0.355 & \textbf{0.302} & 0.481 & 0.111 & 0.176 \\
-  & Distilled Tree vs.\ TreeSHAP   & 0.277 & 0.216 & 0.496 & 0.111 & 0.250 \\
-  & PCE-HDMR vs.\ TreeSHAP         & \textbf{0.366} & 0.276 & \textbf{0.564} & \textbf{0.250} & \textbf{0.333} \\
+\multirow{3}{*}{Musk~v2 ($d=166$; $k_1{=}5, k_2{=}10$)}
+  & Distilled Tree vs.\ PCE-HDMR   & 0.077$\pm$0.103 & 0.068$\pm$0.088 & 0.464$\pm$0.055 & 0.111$\pm$0.000 & 0.088$\pm$0.032 \\
+  & Distilled Tree vs.\ TreeSHAP   & 0.194$\pm$0.056 & 0.152$\pm$0.044 & 0.424$\pm$0.029 & 0.167$\pm$0.076 & 0.137$\pm$0.036 \\
+  & PCE-HDMR vs.\ TreeSHAP         & \textbf{0.386$\pm$0.035} & \textbf{0.290$\pm$0.025} & \textbf{0.515$\pm$0.019} & \textbf{0.294$\pm$0.136} & \textbf{0.254$\pm$0.078} \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{figure}[t]
+\begin{figure*}[t]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig2_explanations.pdf}
-    \caption{Global explanation comparison. (a) Normalized feature importances across all $10$ MAGIC features, sorted by TreeSHAP. (b) Pairwise Spearman $\rho$ and cosine similarity comparing moderate-dimensional MAGIC against high-dimensional Musk~v2, illustrating the sharp high-dimensional disagreement collapse.}
+    \includegraphics[width=0.96\textwidth]{figures/fig2_explanations.pdf}
+    \caption{Global explanation comparison (5-fold mean $\pm$ SD). (a) Normalized feature importances across all $10$ MAGIC features, sorted by TreeSHAP. (b) Pairwise Spearman $\rho$ and cosine similarity comparing moderate-dimensional MAGIC against high-dimensional Musk~v2.}
     \label{fig:explanations}
-\end{figure}
+\end{figure*}
+
+\subsection{(c) Explanation Agreement Across Students and TreeSHAP}
+Table~\ref{tab:agreement} and Fig.~\ref{fig:explanations} quantify agreement among Distilled Tree impurity importances, Sparse PCE-HDMR analytical total-order Sobol' indices ($\tilde{S}_{T_j}$), and Teacher TreeSHAP across folds.
+
+On \textbf{MAGIC} ($d=10$), all three methods exhibit consistent global alignment ($\rho \in [0.766, 0.788]$, $\tau \in [0.601, 0.622]$, cosine similarity $\in [0.849, 0.938]$), unanimously ranking \texttt{fAlpha} first and placing the four primary Hillas geometry variables (\texttt{fAlpha}, \texttt{fSize}, \texttt{fWidth}, \texttt{fLength}) among the top predictors (Fig.~\ref{fig:explanations}a). However, two subtle discrepancies appear: (i)~TreeSHAP assigns substantial importance to \texttt{fConc} ($0.108\pm 0.009$), whereas both sparse students absorb its correlated signal into \texttt{fSize}/\texttt{fLength}/\texttt{fWidth}; and (ii)~PCE-HDMR exhibits larger cross-fold variance on correlated features (e.g., \texttt{fWidth} SD $=0.062$, \texttt{fLength} SD $=0.048$) than TreeSHAP (SD $<0.008$), reflecting LARS term-swapping sensitivity under collinearity.
+
+On \textbf{Musk~v2} ($d=166$), explanation agreement drops markedly across all pairs (Fig.~\ref{fig:explanations}b, Table~\ref{tab:agreement}). Notably, Tree and PCE-HDMR exhibit near-zero rank correlation ($\rho = 0.077\pm 0.103$, Top-$5$ Jaccard $= 0.111$), and Tree vs.\ TreeSHAP reaches only $\rho = 0.194\pm 0.056$. PCE-HDMR aligns comparatively better with TreeSHAP ($\rho = 0.386\pm 0.035$, cosine $= 0.515\pm 0.019$, Top-$5$ Jaccard $= 0.294\pm 0.136$), likely because its $80$ terms span $\sim 60$ features whereas a depth-$6$ tree splits on fewer than $35$ variables; nevertheless, absolute agreement remains low, empirically confirming the high-dimensional disagreement phenomenon \citep{krishna2024disagreement} for distilled students.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig3_failures.pdf}
+    \caption{Failure diagnostics. (a) Pooled OOF student--teacher disagreement across quintiles of teacher confidence $|z_T(\mathbf{x})|$. (b) 5-fold mean $\pm$ SD Spearman $\rho$ against Teacher TreeSHAP across the complexity sweep.}
+    \label{fig:failures}
+\end{figure*}
 
 \subsection{Discussion: Where the Students Fail and Why}
-Diagnosing where and why both interpretable students fall short exposes three fundamental mechanisms that directly mirror the open problems identified in Part~A (Fig.~\ref{fig:failures}):
-
+Our diagnostics identify three concrete failure mechanisms corresponding to the open problems in Part~A (Fig.~\ref{fig:failures}):
 \begin{enumerate}
-    \item \textbf{Concentration of Fidelity Failures Near the Decision Boundary.}
-    Stratifying test-set student--teacher disagreement by teacher confidence quintiles $|z_T(\mathbf{x})|$ (Fig.~\ref{fig:failures}a) reveals that errors are overwhelmingly localized in the lowest-margin quintile (Q1): on MAGIC ($\overline{|z_T|}=0.71$), Tree and PCE disagree with the teacher on $33.6\%$ and $28.5\%$ of boundary instances, respectively, compared to $0.7\%$ and $0.0\%$ in the highest-confidence quintile (Q5, $\overline{|z_T|}=5.43$). On Musk~v2, Q1 disagreement is $24.2\%$ (Tree) and $22.7\%$ (PCE), falling to $0.0\%$ in Q4--Q5. Because both students minimize global squared logit error, high-magnitude teacher logits dominate the MSE objective while subtle sign flips near $z_T(\mathbf{x}) \approx 0$ incur tiny squared residuals---suggesting that margin-weighted or cross-entropy distillation losses are needed when boundary fidelity is safety-critical.
+    \item \textbf{Boundary-Localized Fidelity Errors.}
+    Stratifying pooled OOF disagreement by teacher confidence quintiles $|z_T(\mathbf{x})|$ (Fig.~\ref{fig:failures}a) shows that errors concentrate in the lowest-margin quintile (Q1): $34.7\%$ (Tree) and $31.9\%$ (PCE) on MAGIC ($\overline{|z_T|}=0.75$), and $21.2\%$ (Tree) and $23.8\%$ (PCE) on Musk~v2 ($\overline{|z_T|}=7.58$), compared to $\le 1.3\%$ in Q5. Minimizing unweighted logit MSE prioritizes large-magnitude teacher scores over small sign-flipping errors near $z_T(\mathbf{x}) \approx 0$; margin-weighted or cross-entropy distillation losses could mitigate this failure.
 
-    \item \textbf{Breakdown of PCE Orthogonality and Collinearity-Induced Attribution Drift.}
-    Evaluating the active PCE basis Gram matrix $\mathbf{G} = \frac{1}{n}\tilde{\boldsymbol{\Psi}}^\top \tilde{\boldsymbol{\Psi}}$ on held-out test data quantitatively exposes the violation of the independent-input assumption in Eq.~\eqref{eq:sobol}. On MAGIC ($K=32$), the off-diagonal Gram RMS is $0.340$ (maximum off-diagonal entry $1.279$), causing the empirical student logit variance ($\operatorname{Var}(\hat{z}_{\text{PCE}}) = 8.95$) to exceed the analytical Sobol' variance sum ($D = \sum c_{\boldsymbol{\alpha}}^2 = 6.79$) by $31.7\%$ (ratio $1.32\times$). On Musk~v2 ($K=80$), off-diagonal entries still reach $0.958$ (RMS $0.164$). Under such collinearity, LARS selects a single proxy variable per correlated cluster and zeros out its near-duplicates, whereas LightGBM's $300$ subsampled trees split across all correlated copies and TreeSHAP shares credit across them. Crucially, Fig.~\ref{fig:failures}b shows that \emph{increasing student complexity does not resolve this disagreement}: on Musk~v2, Spearman $\rho$ against TreeSHAP peaks at $0.440$ ($K=40$) and then \emph{declines} to $0.300$ at $K=346$ even as teacher agreement rises from $94.2\%$ to $96.6\%$. This confirms that predictive fidelity and explanation alignment can decouple completely in correlated high-dimensional spaces.
+    \item \textbf{Violation of PCE Basis Orthogonality Under Collinearity.}
+    Evaluating the active basis Gram matrix $\mathbf{G}=\frac{1}{n}\tilde{\boldsymbol{\Psi}}^\top\tilde{\boldsymbol{\Psi}}$ on held-out folds quantifies the breakdown of Eq.~\eqref{eq:sobol}'s independence assumption: on MAGIC ($K=32$), off-diagonal Gram RMS is $0.359\pm 0.027$ (max $1.242\pm 0.186$), and the empirical student logit variance exceeds the analytical Sobol' variance sum by $35.3\%$ (ratio $1.353\pm 0.104$). On Musk~v2 ($K=80$), off-diagonal entries reach $0.922\pm 0.048$ (RMS $0.159\pm 0.010$; variance ratio $1.174\pm 0.137$). Under collinearity, sparse LARS and greedy tree splits select single proxy features per correlated cluster, whereas LightGBM's subsampled trees and TreeSHAP distribute credit across clusters. As Fig.~\ref{fig:failures}b shows, increasing complexity $K$ or $L$ does not resolve this gap: on Musk~v2, PCE-HDMR's $\rho$ against TreeSHAP peaks around $K=40$ ($\approx 0.42$) and declines toward $0.30$ at $K\approx 310$ even as fidelity improves, directly illustrating fidelity--identifiability decoupling.
 
-    \item \textbf{Curse of Dimensionality and Higher-Order Interaction Truncation.}
-    On MAGIC ($d=10$), a second-order HDMR basis with $320$ terms suffices to approximate the frozen GBDT to $R^2_{\text{logit}} = 0.942$ and $95.6\%$ agreement. On Musk~v2 ($d=166$), enumerating all pairwise interactions up to degree $4$ would require over $82{,}000$ basis functions, forcing two-stage heredity screening ($40$ features, bilinear interactions only) and omitting all third-order and unscreened pairwise interactions. Consequently, both students hit a hard fidelity ceiling ($R^2_{\text{logit}} \le 0.839$, $\Delta\text{Acc} \ge 3.4$~pp), while the decision tree suffers from data fragmentation across $166$ dimensions and overfits beyond depth $7$. Bridging this gap in high dimensions requires structured dimensionality reduction or dependence-aware sparse basis construction prior to HDMR-PCE distillation.
+    \item \textbf{High-Dimensional Interaction Truncation.}
+    On MAGIC ($d=10$), a $320$-term second-order basis captures $93.8\%$ of teacher logit variance. On Musk~v2 ($d=166$), enumerating degree-$4$ pairwise interactions would exceed $82{,}000$ terms, requiring two-stage heredity screening ($40$ features, bilinear terms only) and excluding higher-order interactions, leaving a persistent fidelity ceiling ($R^2_{\text{logit}} \le 0.851$, $\Delta\text{Acc} \ge 3.1$~pp).
 \end{enumerate}
 
-\begin{figure}[!t]
-    \centering
-    \includegraphics[width=\textwidth]{figures/fig3_failures.pdf}
-    \caption{Failure diagnostics. (a) Student--teacher label disagreement rate across quintiles of teacher confidence $|z_T(\mathbf{x})|$, showing that errors concentrate almost exclusively near the decision boundary (Q1). (b) Spearman $\rho$ between student explanations and Teacher TreeSHAP across the complexity sweep, demonstrating that higher fidelity on Musk~v2 does not yield higher explanation agreement.}
-    \label{fig:failures}
-\end{figure}
+\paragraph*{Concluding Remarks}
+Within the scope of our 5-fold evaluation on two continuous tabular datasets, Sparse PCE-HDMR distillation provides a favorable accuracy--calibration--explainability trade-off in moderate dimensions, delivering closed-form Sobol' indices orders of magnitude faster than post-hoc TreeSHAP while remaining aligned with it. In high-dimensional correlated regimes, however, neither tree nor sparse PCE distillation guarantees explanation consistency with post-hoc teacher attributions, underscoring the need for dependence-aware functional decompositions and identifiability-conscious distillation objectives.
 
-\paragraph{Concluding Takeaway.}
-Together, Parts~A and~B show that distilling a frozen black-box teacher into an analytically decomposable Sparse PCE-HDMR student is highly effective in moderate-dimensional continuous domains---outperforming distilled decision trees in both predictive fidelity and probabilistic calibration while delivering closed-form Sobol' indices aligned with TreeSHAP. In high-dimensional correlated domains, however, preserving trustworthy explanations requires addressing both open problems identified in Part~A: dependence-consistent basis/sensitivity formulations and fidelity--identifiability coupling under collinearity.
+\section*{Use of Generative AI Tools}
+In accordance with the assignment guidelines, Google Antigravity (powered by Gemini) was used to assist with literature DOI verification, structuring and refactoring the Python experimental, unit-testing, and plotting scripts, and formatting the IEEE \LaTeX{} manuscript. All methodological decisions, mathematical verifications, statistical analyses, and interpretations were critically reviewed and verified by the author.
 
-\subsection*{Use of Generative AI Tools}
-In accordance with the assignment guidelines, Google Antigravity (powered by Gemini) was used to assist with literature search verification (DOI checking), structuring and debugging the Python experimental and plotting scripts, and refining LaTeX formatting. All methodological choices, mathematical formulations, experimental diagnostics, and interpretations were critically reviewed and verified by the author.
-
-\clearpage
-\bibliographystyle{unsrtnat}
+\bibliographystyle{IEEEtranN}
 \bibliography{references}
 
 \end{document}
