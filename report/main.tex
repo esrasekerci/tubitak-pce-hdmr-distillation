@@ -76,13 +76,16 @@ Assessing whether an explanation is trustworthy requires quantitative criteria r
 \midrule
 \citet{craven1996extracting} & Model extraction & Decision tree (TREPAN) & High-order ($m$-of-$n$) & Empirical & Active oracle querying for tree extraction; piecewise-constant bias. \\
 \citet{rabitz1999general} & Functional decomp. & HDMR hierarchy & Hierarchical ($1,2,\dots$) & Indep.\ (std.) & Formalizes low-order functional expansion; lacks sparse high-$d$ selection. \\
-\citet{sobol2001global,sobol2009derivative} & Global sens.\ analysis & Sobol' (MC) / DGSM & All ($S_i,S_{T_i}$) & Independent & Unique fANOVA indices \& derivative upper bounds; costly MC or needs gradients. \\
+\citet{sobol2001global} & Global sens.\ analysis & Sobol' indices (MC) & All orders ($S_i,S_{T_i}$) & Independent & Unique fANOVA variance indices; costly Monte Carlo sampling. \\
+\citet{sobol2009derivative} & Screening GSA & DGSM & Total bound & Independent & Fast derivative upper bounds on $S_{T_i}$; needs differentiable model. \\
 \citet{bucilua2006model} & Model compression & Distilled compact model & Model-dependent & Empirical & Soft-target ensemble compression; speed focus, no XAI audit. \\
 \citet{sudret2008global} & Surrogate + GSA & Full PCE & All orders (exact) & Independent & Analytical Sobol' indices from PCE coefs; full basis scales poorly in $d$. \\
 \citet{li2010global} & Correlated HDMR & RS-HDMR ($S^a, S^b$) & Hierarchical & Dependent & Partitions structural vs.\ correlative variance; lacks sparse high-$d$ KD. \\
-\citet{blatman2011adaptive,oladyshkin2012data} & Sparse / Data PCE & LARS-PCE / aPC & Hyperbolic sparse & Independent & Analytical LOO \& empirical-marginal aPC; assumes independent inputs. \\
+\citet{blatman2011adaptive} & Sparse surrogate & LARS-PCE + LOO & Hyperbolic sparse & Independent & Adaptive sparse PCE with analytical LOO; assumes independent inputs. \\
+\citet{oladyshkin2012data} & Data-driven PCE & Arbitrary PCE (aPC) & Sparse polynomial & Independent & Empirical-marginal orthonormal basis; tail-sensitive, assumes indep.\ inputs. \\
 \citet{lou2013accurate} & Glass-box additive & $\text{GA}^2\text{M}$ (EBM) & Main + FAST pairs & Empirical & High-accuracy tree-boosted shape functions; no closed-form Sobol' indices. \\
-\citet{owen2014sobol,song2016shapley} & GSA--Game theory & Shapley effects & All orders & Dep.\ (Song) & Links Sobol' to Shapley and handles dependence; costly MC estimation. \\
+\citet{owen2014sobol} & GSA--Game theory & Variance Shapley & All orders & Independent & Proves Shapley values lie between $S_j$ and $S_{T_j}$ under independence. \\
+\citet{song2016shapley} & Dependent GSA & Shapley effects & All orders & Dependent & Extends variance Shapley effects to correlated inputs; costly MC. \\
 \citet{tan2018distill} & Interpretable KD & Distilled $\text{GA}^2\text{M}$ & Main + pairwise & Empirical & Compares distilled vs.\ direct glass-box; collinearity hinders identifiability. \\
 \citet{rudin2019stop} & Glass-box critique & Intrinsic models & Model-dependent & Empirical & Exposes unfaithful post-hoc XAI; does not address distilling teachers. \\
 \citet{lundberg2020from} & Post-hoc XAI & TreeSHAP & Exact pairwise & Path-dep. & Exact Shapley attributions for trees; post-hoc, spreads proxy credit. \\
