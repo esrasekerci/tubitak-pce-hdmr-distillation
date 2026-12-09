@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Cached datasets (auto-downloaded by src/datasets.py)
+data/*.csv
+data/*.parquet
+
+# LaTeX build artifacts
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.log
+report/*.out
+report/*.toc
+report/*.synctex.gz
+
+# OS, Overleaf archive & Assignment PDF
+.DS_Store
+overleaf_project.zip
+report/main.pdf
+YL_Aday_Gorevi__MSc_Candidate_Assignment.pdf
