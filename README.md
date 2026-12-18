@@ -11,7 +11,7 @@ Reproducible code, mathematical verification unit tests, 5-fold cross-validation
 
 We evaluate knowledge distillation from a frozen black-box **LightGBM** teacher (trained with inner-validation early stopping) on two real, named-feature tabular classification benchmarks from the UCI Machine Learning Repository:
 
-| Dataset | Source | Samples ($n$) | Features ($d$) | Classes ($C$) | CV Protocol | Max $|r|$ |
+| Dataset | Source | Samples ($n$) | Features ($d$) | Classes ($C$) | CV Protocol | Max $\lvert r \rvert$ |
 | :--- | :--- | ---: | ---: | ---: | :--- | ---: |
 | **Default of Credit Card Clients** | Yeh & Lien (2009) / OpenML `42477` | 30,000 | 23 | 2 | 5-fold Stratified CV | 0.951 |
 | **UCI HAR Smartphones** | Anguita et al. (2013) / UCI `240` | 10,299 | 561 | 6 | 5-fold Subject-Disjoint GroupKFold (30 subjects) | 1.000 |
@@ -106,14 +106,14 @@ cp main.pdf ../Sekerci_Esra.pdf
 
 ---
 
-## 5-Fold CV Quantitative Summary (Mean $\pm$ SD)
+## 5-Fold CV Quantitative Summary (Mean ± SD)
 
 | Dataset | Model (Active Terms $K$) | Teacher Agr. | Logit $R^2$ | KL (nats) | Test Acc. | AUROC | Spearman $\rho$ vs. TreeSHAP |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Credit Default** ($d=23$) | Frozen LightGBM Teacher | 1.000 | 1.000 | 0.000 | 0.8213$\pm$0.0039 | 0.7839$\pm$0.0060 | — |
-| **Credit Default** ($d=23$) | Ref. Distilled EBM ($K=32$) | **0.9844$\pm$0.0012** | **0.9537$\pm$0.0031** | **0.0043$\pm$0.0004** | **0.8197$\pm$0.0037** | **0.7821$\pm$0.0059** | **0.865$\pm$0.019** |
-| **Credit Default** ($d=23$) | Ref. Distilled PCE ($K=32$) | 0.9799$\pm$0.0030 | 0.9019$\pm$0.0083 | 0.0087$\pm$0.0011 | 0.8189$\pm$0.0036 | 0.7762$\pm$0.0065 | 0.618$\pm$0.059 |
-| **UCI HAR** ($d=561$, 6-class) | Frozen LightGBM Teacher | 1.000 | 1.000 | 0.000 | 0.9555$\pm$0.0201 | 0.9975$\pm$0.0028 | — |
-| **UCI HAR** ($d=561$, 6-class) | Ref. Distilled EBM ($K=80$) | 0.8177$\pm$0.0249 | 0.5806$\pm$0.0369 | 0.5475$\pm$0.0833 | 0.8074$\pm$0.0300 | 0.9735$\pm$0.0107 | **0.604$\pm$0.024** |
-| **UCI HAR** ($d=561$, 6-class) | Ref. Distilled PCE ($K=80$) | **0.9426$\pm$0.0143** | **0.8354$\pm$0.0196** | **0.1478$\pm$0.0509** | **0.9216$\pm$0.0270** | **0.9935$\pm$0.0050** | 0.328$\pm$0.033 |
-| **UCI HAR** ($d=561$, 6-class) | Full Distilled EBM ($K=581$) | **0.9717$\pm$0.0105** | **0.9501$\pm$0.0062** | **0.0692$\pm$0.0362** | **0.9591$\pm$0.0199** | **0.9984$\pm$0.0013** | 0.648$\pm$0.020 |
+| **Credit Default** ($d=23$) | Frozen LightGBM Teacher | 1.000 | 1.000 | 0.000 | 0.8213 ± 0.0039 | 0.7839 ± 0.0060 | — |
+| **Credit Default** ($d=23$) | Ref. Distilled EBM ($K=32$) | **0.9844 ± 0.0012** | **0.9537 ± 0.0031** | **0.0043 ± 0.0004** | **0.8197 ± 0.0037** | **0.7821 ± 0.0059** | **0.865 ± 0.019** |
+| **Credit Default** ($d=23$) | Ref. Distilled PCE ($K=32$) | 0.9799 ± 0.0030 | 0.9019 ± 0.0083 | 0.0087 ± 0.0011 | 0.8189 ± 0.0036 | 0.7762 ± 0.0065 | 0.618 ± 0.059 |
+| **UCI HAR** ($d=561$, 6-class) | Frozen LightGBM Teacher | 1.000 | 1.000 | 0.000 | 0.9555 ± 0.0201 | 0.9975 ± 0.0028 | — |
+| **UCI HAR** ($d=561$, 6-class) | Ref. Distilled EBM ($K=80$) | 0.8177 ± 0.0249 | 0.5806 ± 0.0369 | 0.5475 ± 0.0833 | 0.8074 ± 0.0300 | 0.9735 ± 0.0107 | **0.604 ± 0.024** |
+| **UCI HAR** ($d=561$, 6-class) | Ref. Distilled PCE ($K=80$) | **0.9426 ± 0.0143** | **0.8354 ± 0.0196** | **0.1478 ± 0.0509** | **0.9216 ± 0.0270** | **0.9935 ± 0.0050** | 0.328 ± 0.033 |
+| **UCI HAR** ($d=561$, 6-class) | Full Distilled EBM ($K=581$) | **0.9717 ± 0.0105** | **0.9501 ± 0.0062** | **0.0692 ± 0.0362** | **0.9591 ± 0.0199** | **0.9984 ± 0.0013** | 0.648 ± 0.020 |
